@@ -1,129 +1,558 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container mt-4">
-  <div class="card shadow-sm">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <div>
-        <h5 class="mb-0">Tarea #{{ tarea.id }}</h5>
-        <small class="text-muted">Amortiguador: {{ tarea.amortiguador.nroSerieamortiguador }}</small>
-      </div>
-      <div class="text-end">
-        <span class="badge bg-primary me-1">{{ tarea.tipoTarea|capfirst }}</span>
-        <span class="badge {% if tarea.estado == 'por reparar' %}bg-warning text-dark{% else %}bg-secondary{% endif %} me-1">{{ tarea.estado }}</span>
-        <span class="badge bg-info text-dark">Prioridad: {{ tarea.prioridad }}</span>
-      </div>
+<style>
+  .transition-bloqueo {
+    transition: opacity 0.25s ease, filter 0.25s ease;
+  }
+  .materiales-bloqueados {
+    opacity: 0.55;
+    filter: blur(0.6px);
+    pointer-events: none;
+    user-select: none;
+  }
+  .materiales-bloqueados .col-cant {
+    display: none;
+  }
+</style>
+
+<div class="container py-4">
+  
+  <!-- ENCABEZADO DE LA TAREA -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
+    <div>
+      <h3 class="mb-0 text-dark fw-bold"><i class="fas fa-tools text-secondary me-2"></i>Tarea #{{ tarea.id }}</h3>
+      <p class="text-muted mb-0 fs-5 mt-1">Amortiguador Serie: <strong>{{ tarea.amortiguador.nroSerieamortiguador }}</strong></p>
+      <p class="text-muted mb-0 fs-5 mt-1">Nombre Generico: <strong>{{ tarea.amortiguador.fichaamortiguador.nombregenerico }}</strong>  |  Numero Serie Generico: <strong>{{ tarea.amortiguador.fichaamortiguador.nroseriegenerico }}</strong></p>
     </div>
+    <div class="d-flex gap-2 mt-3 mt-md-0">
+      <span class="badge bg-light text-primary border border-primary px-3 py-2 fs-6 rounded-pill">
+        {% if tarea.tipoTarea %}
+          {{ tarea.tipoTarea|capfirst }}
+        {% elif observacion and observacion.sugerencia_tecnica %}
+          {{ observacion.sugerencia_tecnica|capfirst }}
+        {% else %}
+          Sin definir
+        {% endif %}
+      </span>
+      <span class="badge bg-light text-dark border px-3 py-2 fs-6 rounded-pill">
+        Prioridad: {{ tarea.prioridad }}
+      </span>
+      <span class="badge {% if tarea.estado == 'por reparar' %}bg-warning text-dark{% elif tarea.estado == 'en reparacion' %}bg-info text-dark{% elif tarea.estado == 'terminada' %}bg-success{% else %}bg-secondary{% endif %} px-3 py-2 fs-6 rounded-pill">
+        {{ tarea.estado|upper }}
+      </span>
+    </div>
+  </div>
 
-    <div class="card-body">
-      {% if messages %}
-        {% for message in messages %}
-          <div class="alert alert-{{ message.tags|default:'info' }} mb-3">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
+  <!-- SECCIÓN: DIAGNÓSTICO TÉCNICO -->
+  <div class="card shadow-sm border-0 rounded-3 mb-4">
+    <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4 d-flex justify-content-between align-items-center">
+      <h5 class="fw-bold mb-4"><i class="fas fa-clipboard-check me-2"></i>Diagnóstico Técnico</h5>
+    </div>
+    
+    <div class="card-body p-4">
+      
+      {% if tarea.estado == 'pendiente' %}
+        
+        <div class="p-0 border-0">
+          <form method="post" id="form-diagnostico">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="terminarobservacioncontrol">
+            
+            <!-- CARGA DE DATOS -->
+            <div id="seccion-carga" class="p-4 bg-light rounded border position-relative">
+              
+              {% if tarea.devuelta %}
+              <div class="alert alert-danger shadow-sm border-danger border-opacity-50 mb-4">
+                <h6 class="fw-bold mb-1"><i class="fas fa-exclamation-circle me-1"></i> Tarea devuelta por el Encargado</h6>
+                <p class="small mb-0">Corregí el diagnóstico a continuación según las observaciones registradas en el <em>Historial de Comentarios y Revisiones</em>.</p>
+              </div>
+              {% endif %}
 
-      <h6 class="card-subtitle mb-3">Observaciones</h6>
-      <ul class="list-group mb-3">
-        {% for observacion in observaciones %}
-        <li class="list-group-item">
-          <div class="d-flex justify-content-between">
-            <div>
-              <strong>{{ observacion.tipoobservacion }}</strong>
-              <div class="small text-muted">{{ observacion.fechaobservacion }}</div>
+              <h6 class="text-primary fw-bold mb-3">
+                <i class="fas fa-edit me-2"></i>{% if observacion %}Corregir Diagnóstico{% else %}Cargar Nuevo Diagnóstico{% endif %}
+              </h6>
+              
+              <div class="row g-4">
+                <!-- COLUMNA IZQUIERDA -->
+                <div class="col-lg-6 border-end pe-lg-4">
+                  <div class="mb-4">
+                    <label class="form-label fw-bold small text-uppercase">Sugerencia Técnica *</label>
+                    <select name="sugerencia_tipo" id="id_sugerencia" class="form-select" required>
+                      <option value="" disabled {% if not observacion or not observacion.sugerencia_tecnica %}selected{% endif %}>Seleccionar tipo de sugerencia...</option>
+                      <option value="reparacion" {% if observacion.sugerencia_tecnica == 'reparacion' %}selected{% endif %}>Reparación (Requiere materiales)</option>
+                      <option value="control" {% if observacion.sugerencia_tecnica == 'control' %}selected{% endif %}>Solo Control (Aceptable)</option>
+                    </select>
+                  </div>
+                  
+                  <div id="div-materiales" class="transition-bloqueo">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <label class="form-label fw-bold small text-uppercase text-primary mb-0">Materiales Sugeridos</label>
+                      <span id="badge-materiales-bloqueados" class="badge bg-secondary-subtle text-secondary border d-none">
+                        <i class="fas fa-lock me-1"></i> Seleccioná un tipo de sugerencia
+                      </span>
+                    </div>
+                    <div class="table-responsive bg-white rounded border">
+                      <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light text-muted small">
+                          <tr>
+                            <th class="ps-2">Material</th>
+                            <th class="text-center">Máx</th>
+                            <th style="width: 100px;" class="pe-2 col-cant">Cant.</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {% for item in materiales_sugeribles %}
+                          <tr>
+                            <td class="ps-2">{{ item.material_tipo }}</td>
+                            <td class="text-center text-muted">{{ item.cantidad_maxima }}</td>
+                            <td class="pe-2 col-cant">
+                              <input type="hidden" name="material_id[]" value="{{ item.material_id }}">
+                              <input type="number" name="cantidadrecomendada[]" min="0" max="{{ item.cantidad_maxima }}" value="{{ item.cantidad_sugerida|default:'0' }}" class="form-control form-control-sm text-center">
+                            </td>
+                          </tr>
+                          {% empty %}
+                          <tr>
+                            <td colspan="3" class="text-center text-muted small py-2">No hay materiales asociados a la ficha técnica.</td>
+                          </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- COLUMNA DERECHA -->
+                <div class="col-lg-6 ps-lg-4">
+                  <div class="alert alert-info py-2 mb-3 small">
+                    <i class="fas fa-info-circle me-1"></i> <strong>Rango Esperado:</strong> 
+                    <span class="badge bg-white text-dark border ms-1">{{ tarea.amortiguador.fichaamortiguador.valor_minimo }} N</span> a 
+                    <span class="badge bg-white text-dark border">{{ tarea.amortiguador.fichaamortiguador.valor_maximo }} N</span>
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label fw-bold small text-uppercase">Valor Medido Inicial (Newtons) *</label>
+                    <input type="number" step="0.01" min="0" id="valordiagrama" name="valordiagrama" class="form-control form-control-lg" required placeholder="Ej: 15.50"
+                           value="{% if observacion %}{{ observacion.valor_diagrama|stringformat:'s'|cut:',' }}{% endif %}"
+                           data-min="{{ tarea.amortiguador.fichaamortiguador.valor_minimo|stringformat:'f' }}" 
+                           data-max="{{ tarea.amortiguador.fichaamortiguador.valor_maximo|stringformat:'f' }}">
+                    <div id="rango-inicial-feedback" class="mt-2 d-none"></div>
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label fw-bold small text-uppercase">Comentarios del Operario</label>
+                    <textarea name="detalle_operario" id="detalle_operario" class="form-control" rows="3" placeholder="Estado físico, ruidos, etc.">{% if observacion and not tarea.devuelta %}{{ observacion.detalle_operario }}{% endif %}</textarea>
+                  </div>
+
+                  <!-- HISTORIAL CRONOLÓGICO DE COMENTARIOS Y REVISIONES -->
+                  {% if historial_revisiones %}
+                  <div class="mt-4">
+                    <div class="text-uppercase fw-bold text-secondary mb-2" style="font-size: 0.75rem;">
+                      <i class="fas fa-comments me-1"></i>Historial de Comentarios y Revisiones
+                    </div>
+                    <div class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto;">
+                      {% for rev in historial_revisiones %}
+                      <div class="bg-white border {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}border-danger border-opacity-50{% elif rev.accion == 'diagnostico' %}border-primary border-opacity-50{% endif %} rounded p-2 small">
+                        <div class="d-flex justify-content-between align-items-center">
+                          <span class="badge {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}bg-danger{% elif rev.accion == 'diagnostico' %}bg-primary{% elif rev.accion == 'a_control' %}bg-info text-dark{% else %}bg-success{% endif %}">
+                            {{ rev.get_accion_display }}
+                          </span>
+                          <span class="text-muted" style="font-size: 0.72rem;">{{ rev.fecha|date:"d/m/Y H:i" }}</span>
+                        </div>
+                        <div class="fw-semibold text-dark mt-1">
+                          {% if rev.usuario.nombre %}{{ rev.usuario.nombre }} {{ rev.usuario.apellido }}{% else %}{{ rev.usuario.get_full_name|default:rev.usuario.username }}{% endif %}
+                        </div>
+                        {% if rev.motivo %}
+                          <div class="text-muted mt-1">{{ rev.motivo }}</div>
+                        {% endif %}
+                      </div>
+                      {% endfor %}
+                    </div>
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end pt-3 border-top mt-3">
+                <button type="button" id="btn-abrir-modal-sugerencia" class="btn btn-primary px-4 rounded-pill fw-bold">
+                  Enviar Sugerencia
+                </button>
+              </div>
             </div>
-            <div class="text-end">
-              {% if observacion.valordiagrama %}
-                {% if observacion.valordiagrama >= tarea.amortiguador.fichaamortiguador.valor_minimo and observacion.valordiagrama <= tarea.amortiguador.fichaamortiguador.valor_maximo %}
-                  <span class="badge bg-success">Diagrama: {{ observacion.valordiagrama }} (Aceptable)</span>
-                {% else %}
-                  <span class="badge bg-danger">Diagrama: {{ observacion.valordiagrama }} (No Aceptable)</span>
-                {% endif %}
+
+          </form>
+        </div>
+
+        <!-- MODAL DE CONFIRMACIÓN DE ENVÍO -->
+        <div class="modal fade" id="modalConfirmarSugerencia" tabindex="-1" aria-labelledby="modalConfirmarSugerenciaLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+              <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold text-dark" id="modalConfirmarSugerenciaLabel">
+                  <i class="fas fa-paper-plane text-primary me-2"></i>Confirmar envío de sugerencia
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+              </div>
+              <div class="modal-body">
+                <p class="mb-2">¿Estás seguro de que deseas enviar esta sugerencia técnica a revisión?</p>
+                <p class="small text-muted mb-0">Una vez enviada, no podrás modificarla a menos que el encargado la devuelva.</p>
+              </div>
+              <div class="modal-footer bg-light border-top-0">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                  Cancelar
+                </button>
+                <button type="button" id="btn-confirmar-envio-sugerencia" class="btn btn-success rounded-pill px-4 fw-bold">
+                  <i class="fas fa-check me-1"></i> Confirmar Envío
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      <!-- SI LA TAREA ESTA AVANZADA: MUESTRA SOLO LECTURA -->
+      {% elif observacion %}
+        <div class="row g-4">
+          <div class="col-md-5">
+            <div class="p-3 bg-light rounded-3 h-100 border">
+              <p class="mb-1 text-muted small text-uppercase fw-bold">Sugerencia Operativa</p>
+              <p class="fs-5 fw-bold mb-3">{{ observacion.sugerencia_tecnica|upper }}</p>
+              
+              <p class="mb-1 text-muted small text-uppercase fw-bold">Valor Inicial en Máquina</p>
+              <p class="fs-5 mb-1">{{ observacion.valor_diagrama }} N</p>
+              <small class="text-muted d-block mb-2">Rango: {{ tarea.amortiguador.fichaamortiguador.valor_minimo }} N - {{ tarea.amortiguador.fichaamortiguador.valor_maximo }} N</small>
+              
+              {% if observacion.valor_diagrama >= tarea.amortiguador.fichaamortiguador.valor_minimo and observacion.valor_diagrama <= tarea.amortiguador.fichaamortiguador.valor_maximo %}
+                <span class="badge bg-success"><i class="fas fa-check"></i> Inicial Aceptable</span>
+              {% else %}
+                <span class="badge bg-danger"><i class="fas fa-times"></i> Inicial Fuera de Rango</span>
+              {% endif %}
+
+              {% if observacion.valor_diagrama_final %}
+              <hr class="my-3 border-secondary border-opacity-25">
+              <p class="mb-1 text-success small text-uppercase fw-bold">Valor Final (Post-Reparación)</p>
+              <p class="fs-5 mb-0 text-success fw-bold"><i class="fas fa-check-double me-1"></i> {{ observacion.valor_diagrama_final }} N</p>
               {% endif %}
             </div>
           </div>
-          {% if observacion.infoobservacion %}
-          <p class="mb-0 mt-2">{{ observacion.infoobservacion }}</p>
-          {% endif %}
-        </li>
-        {% empty %}
-        <li class="list-group-item">No hay observaciones.</li>
-        {% endfor %}
-      </ul>
 
-      <div class="mb-3 d-flex flex-wrap gap-2">
-        {% if tarea.estado == 'pendiente' %}
-        <a href="{% url 'create_observacion' tarea.id %}" class="btn btn-primary">Agregar observacion</a>
-        {% endif %}
-
-        {% if tarea.estado == 'pendiente' and tarea.pedido.estado == 'pendiente' %}
-        <form action="" method="post" class="m-0">
-          {% csrf_token %}
-          <button type="submit" name="accion" value="terminarobservacioncontrol" class="btn btn-success">Terminar observaciones</button>
-        </form>
-        {% endif %}
-      </div>
-
-      {% if materialxtarea %}
-      <div class="card mb-3">
-        <div class="card-body">
-          <h6 class="card-title">Materiales por usarse en la tarea</h6>
-
-          {% if tarea.estado == 'en reparacion' %}
-          <form action="" method="post" class="mt-2">
-            {% csrf_token %}
-          {% endif %}
-
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered">
-              <thead class="table-light">
-                <tr>
-                  <th>Material</th>
-                  <th>Cantidad reservada max.</th>
-                  {% if tarea.estado == 'en reparacion' %}
-                  <th>Cantidad usada real</th>
+          <div class="col-md-7">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <p class="mb-0 text-muted small text-uppercase fw-bold"><i class="fas fa-comments me-1"></i> Historial de Comentarios y Revisiones</p>
+              <small class="text-muted">Último diag.: {{ observacion.fecha|date:"d/m/Y H:i" }}</small>
+            </div>
+            
+            {% if historial_revisiones %}
+              <div class="d-flex flex-column gap-2" style="max-height: 260px; overflow-y: auto;">
+                {% for rev in historial_revisiones %}
+                <div class="card card-body bg-light border {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}border-danger border-opacity-50{% elif rev.accion == 'diagnostico' %}border-primary border-opacity-50{% endif %} small py-2 px-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="badge {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}bg-danger{% elif rev.accion == 'diagnostico' %}bg-primary{% elif rev.accion == 'a_control' %}bg-info text-dark{% else %}bg-success{% endif %}">
+                      {{ rev.get_accion_display }}
+                    </span>
+                    <span class="text-muted" style="font-size: 0.75rem;">{{ rev.fecha|date:"d/m/Y H:i" }}</span>
+                  </div>
+                  <div class="fw-semibold text-dark mt-1">
+                    {% if rev.usuario.nombre %}{{ rev.usuario.nombre }} {{ rev.usuario.apellido }}{% else %}{{ rev.usuario.get_full_name|default:rev.usuario.username }}{% endif %}
+                  </div>
+                  {% if rev.motivo %}
+                    <div class="text-muted mt-1">{{ rev.motivo }}</div>
                   {% endif %}
-                </tr>
-              </thead>
-              <tbody>
-                {% for mat in materialxtarea %}
-                <tr>
-                  <td>{{ mat.material.tipo }}</td>
-                  <td>{{ mat.stockrecomendado }}</td>
-                  {% if tarea.estado == 'en reparacion' %}
-                  <td style="width:180px;">
-                    <input type="number" min="0" name="stockusado_{{ mat.id }}" value="{{ mat.stockrecomendado }}" class="form-control form-control-sm" />
-                  </td>
-                  {% endif %}
-                </tr>
+                </div>
                 {% endfor %}
-              </tbody>
-            </table>
+              </div>
+            {% else %}
+              <p class="mb-0 text-dark">{{ observacion.detalle_operario|default:'<em class="text-muted">Sin comentarios adicionales.</em>'|safe|linebreaks }}</p>
+            {% endif %}
           </div>
-
-          {% if tarea.estado == 'por reparar' %}
-          <form action="" method="post" class="mt-2 d-flex justify-content-end">
-            {% csrf_token %}
-            <button type="submit" name="accion" value="reservar_materiales" class="btn btn-success">Reservar materiales</button>
-          </form>
-          {% endif %}
-
-          {% if tarea.estado == 'en reparacion' %}
-          <div class="d-flex justify-content-end gap-2 align-items-center mt-2">
-            <small class="text-muted">Carga el consumo real antes de finalizar.</small>
-            <button type="submit" name="accion" value="finalizartarea" class="btn btn-success">Finalizar tarea</button>
-          </div>
-          </form>
-          {% endif %}
         </div>
-      </div>
       {% else %}
-        {% if tarea.estado == 'por reparar' %}
-        <div class="alert alert-info">Aun no hay materiales cargados. Espera a que el encargado defina los materiales maximos.</div>
-        {% endif %}
+        <div class="alert alert-warning border-0 bg-warning-subtle text-dark text-center py-4 mb-0">
+          <i class="bi bi-hourglass-split fs-2 d-block mb-2"></i>
+          Aún no se ha cargado un diagnóstico para esta tarea.
+        </div>
       {% endif %}
 
-      <a href="{% url 'paneltareas' %}" class="btn btn-outline-secondary">Volver a tareas</a>
     </div>
   </div>
+
+  <!-- SECCIÓN: GESTIÓN DE MATERIALES -->
+  {% if materialxtarea and tarea.estado in 'por reparar, en reparacion' %}
+  <div class="card shadow-sm border-0 rounded-3 mb-4">
+    <div class="card-header bg-white border-bottom-0 pt-4 pb-0 px-4">
+      <h5 class="fw-bold text-dark mb-4"><i class="fas fa-boxes me-2 text-warning"></i>Gestión de Materiales</h5>
+    </div>
+    
+    <div class="card-body p-4">
+      {% if tarea.estado == 'en reparacion' %}
+      <form action="" method="post">
+        {% csrf_token %}
+      {% endif %}
+
+      <div class="table-responsive border rounded-3">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light text-muted small text-uppercase">
+            <tr>
+              <th class="ps-3 py-3">Material</th>
+              <th class="text-center py-3">Reserva Autorizada</th>
+              {% if tarea.estado == 'en reparacion' %}
+              <th class="pe-3 py-3" style="width: 250px;">Consumo Real</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for mat in materialxtarea %}
+            <tr>
+              <td class="ps-3 py-3 fw-medium">{{ mat.material.tipo }}</td>
+              <td class="text-center py-3"><span class="badge bg-light text-dark border px-2 py-1 fs-6">{{ mat.stockrecomendado }} {{ mat.material.unidad }}</span></td>
+              
+              {% if tarea.estado == 'en reparacion' %}
+              <td class="pe-3 py-3">
+                <div class="input-group input-group-sm">
+                  <input type="number" min="0" name="stockusado_{{ mat.id }}" value="{{ mat.stockrecomendado }}" class="form-control text-center" required/>
+                  <span class="input-group-text bg-light text-muted">{{ mat.material.unidad }}</span>
+                </div>
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if tarea.estado == 'por reparar' %}
+        {% if materiales_faltantes %}
+        <div class="alert alert-danger border-danger border-opacity-25 mt-4 d-flex align-items-center" role="alert">
+          <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
+          <div>
+            <strong>Stock Insuficiente.</strong> No puedes iniciar la reparación hasta que el encargado reponga los insumos:
+            <ul class="mb-0 mt-1 small">
+              {% for mat_falt in materiales_faltantes %}
+              <li>{{ mat_falt.material }}: Faltan {{ mat_falt.falta }} (Disponible: {{ mat_falt.disponible }})</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        {% endif %}
+
+        <form action="" method="post" class="mt-4 text-end">
+          {% csrf_token %}
+          <button type="submit" name="accion" value="reservar_materiales" class="btn btn-warning px-4 rounded-pill fw-bold" {% if not puede_reservar %}disabled{% endif %}>
+            <i class="fas fa-hand-holding-box me-1"></i> Iniciar Reparación y Retirar Materiales
+          </button>
+        </form>
+      {% endif %}
+
+      {% if tarea.estado == 'en reparacion' %}
+        <div class="mt-4 p-4 bg-light rounded-3 border border-success border-opacity-25">
+          <h6 class="text-success fw-bold mb-3"><i class="fas fa-flag-checkered me-1"></i> Control de Calidad Final</h6>
+          <div class="row align-items-center">
+            <div class="col-md-6">
+              <label for="valor_diagrama_final" class="form-label text-dark fw-medium small mb-1">Resultado de Máquina (Newtons) *</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="fas fa-tachometer-alt text-muted"></i></span>
+                <input type="number" step="0.01" class="form-control form-control-lg" id="valor_diagrama_final" name="valor_diagrama_final" 
+                       data-min="{{ tarea.amortiguador.fichaamortiguador.valor_minimo|stringformat:'f' }}" 
+                       data-max="{{ tarea.amortiguador.fichaamortiguador.valor_maximo|stringformat:'f' }}" 
+                       required placeholder="Ej: 1500.50">
+                <span class="input-group-text bg-white fw-bold">N</span>
+              </div>
+              <div class="form-text small">
+                Rango exigido: <strong class="text-dark">{{ tarea.amortiguador.fichaamortiguador.valor_minimo }} N</strong> - <strong class="text-dark">{{ tarea.amortiguador.fichaamortiguador.valor_maximo }} N</strong>
+              </div>
+              <div id="diagrama-feedback" class="text-danger small mt-1 d-none fw-medium">
+                <i class="fas fa-times-circle"></i> El valor debe estar dentro del rango para poder finalizar.
+              </div>
+            </div>
+
+            <div class="col-md-6 text-md-end mt-3 mt-md-0">
+              <button type="submit" id="btn-finalizar-tarea" name="accion" value="finalizartarea" class="btn btn-success btn-lg px-4 rounded-pill shadow-sm" disabled>
+                <i class="fas fa-check"></i> Finalizar Tarea
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- SECCIÓN: TAREA TERMINADA (RESUMEN) -->
+  {% if tarea.estado == 'terminada' and materialxtarea %}
+  <div class="card shadow-sm border-0 rounded-3 mb-4">
+    <div class="card-header bg-success bg-opacity-10 border-success border-opacity-25 pt-3 pb-2 px-4">
+      <h6 class="fw-bold text-success mb-0"><i class="fas fa-clipboard-check me-2"></i>Resumen de Materiales Utilizados</h6>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-borderless align-middle mb-0">
+          <thead class="text-muted small text-uppercase border-bottom">
+            <tr>
+              <th class="ps-4 py-3">Material</th>
+              <th class="text-center py-3">Reserva Inicial</th>
+              <th class="pe-4 text-end py-3">Consumo Final</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mat in materialxtarea %}
+            <tr class="border-bottom">
+              <td class="ps-4 py-3 text-dark fw-medium">{{ mat.material.tipo }}</td>
+              <td class="text-center py-3 text-muted">{{ mat.stockrecomendado }} {{ mat.material.unidad }}</td>
+              <td class="pe-4 text-end py-3 fw-bold text-success">{{ mat.stockusado|default:'-' }} {{ mat.material.unidad }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- BOTÓN VOLVER -->
+  <div class="mt-4">
+    <a href="{% url 'paneltareas' %}" class="btn btn-light border shadow-sm rounded-pill px-4">
+      <i class="fas fa-arrow-left me-2 text-muted"></i> Volver a mi Bandeja
+    </a>
+  </div>
+
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const sugerenciaSelect = document.getElementById('id_sugerencia');
+        const materialesDiv = document.getElementById('div-materiales');
+        const badgeBloqueado = document.getElementById('badge-materiales-bloqueados');
+
+        if (sugerenciaSelect && materialesDiv) {
+            function toggleMateriales() {
+                const inputs = materialesDiv.querySelectorAll('input[type="number"]');
+
+                if (sugerenciaSelect.value === 'reparacion') {
+                    materialesDiv.classList.remove('materiales-bloqueados');
+                    if (badgeBloqueado) badgeBloqueado.classList.add('d-none');
+
+                    inputs.forEach(input => {
+                        input.readOnly = false;
+                        input.tabIndex = 0;
+                        input.classList.remove('bg-light', 'text-muted');
+                    });
+                } else {
+                    materialesDiv.classList.add('materiales-bloqueados');
+                    if (badgeBloqueado) {
+                        badgeBloqueado.classList.remove('d-none');
+                        badgeBloqueado.innerHTML = sugerenciaSelect.value === 'control'
+                            ? '<i class="fas fa-lock me-1"></i> No aplica en Solo Control'
+                            : '<i class="fas fa-lock me-1"></i> Seleccioná un tipo de sugerencia';
+                    }
+
+                    inputs.forEach(input => {
+                        input.value = 0;
+                        input.readOnly = true;
+                        input.tabIndex = -1;
+                        input.classList.add('bg-light', 'text-muted');
+                    });
+                }
+            }
+
+            sugerenciaSelect.addEventListener('change', toggleMateriales);
+            toggleMateriales();
+        }
+
+        // Validación en tiempo real del valor de diagrama inicial
+        const inputValor = document.getElementById('valordiagrama');
+        const feedbackInicial = document.getElementById('rango-inicial-feedback');
+
+        if (inputValor && feedbackInicial) {
+            const minFicha = parseFloat(inputValor.dataset.min.replace(',', '.'));
+            const maxFicha = parseFloat(inputValor.dataset.max.replace(',', '.'));
+
+            function validarRangoInicial() {
+                const rawVal = inputValor.value.trim();
+                if (rawVal === '') {
+                    feedbackInicial.classList.add('d-none');
+                    inputValor.classList.remove('border-success', 'border-danger');
+                    return;
+                }
+
+                const val = parseFloat(rawVal.replace(',', '.'));
+                if (isNaN(val)) {
+                    feedbackInicial.classList.add('d-none');
+                    return;
+                }
+
+                feedbackInicial.classList.remove('d-none');
+                if (val >= minFicha && val <= maxFicha) {
+                    inputValor.classList.remove('border-danger');
+                    inputValor.classList.add('border-success');
+                    feedbackInicial.innerHTML = '<span class="badge bg-success"><i class="fas fa-check me-1"></i> Dentro del rango esperado</span>';
+                } else {
+                    inputValor.classList.remove('border-success');
+                    inputValor.classList.add('border-danger');
+                    feedbackInicial.innerHTML = '<span class="badge bg-danger"><i class="fas fa-exclamation-triangle me-1"></i> Fuera del rango esperado</span>';
+                }
+            }
+
+            inputValor.addEventListener('input', validarRangoInicial);
+            validarRangoInicial();
+        }
+
+        // Modal de confirmación de envío de sugerencia
+        const btnAbrirModal = document.getElementById('btn-abrir-modal-sugerencia');
+        const btnConfirmarEnvio = document.getElementById('btn-confirmar-envio-sugerencia');
+        const formDiagnostico = document.getElementById('form-diagnostico');
+        const modalEl = document.getElementById('modalConfirmarSugerencia');
+
+        if (btnAbrirModal && formDiagnostico && modalEl) {
+            document.body.appendChild(modalEl);
+            const modalConfirmar = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+            btnAbrirModal.addEventListener('click', function() {
+                if (!formDiagnostico.checkValidity()) {
+                    formDiagnostico.reportValidity();
+                    return;
+                }
+                modalConfirmar.show();
+            });
+
+            if (btnConfirmarEnvio) {
+                btnConfirmarEnvio.addEventListener('click', function() {
+                    btnConfirmarEnvio.disabled = true;
+                    formDiagnostico.submit();
+                });
+            }
+        }
+
+        // Validación en tiempo real del valor de diagrama final (post-reparación)
+        const inputDiagramaFinal = document.getElementById('valor_diagrama_final');
+        const btnFinalizar = document.getElementById('btn-finalizar-tarea');
+        const feedbackFinal = document.getElementById('diagrama-feedback');
+
+        if (inputDiagramaFinal && btnFinalizar) {
+            const minVal = parseFloat(inputDiagramaFinal.dataset.min.replace(',', '.'));
+            const maxVal = parseFloat(inputDiagramaFinal.dataset.max.replace(',', '.'));
+
+            inputDiagramaFinal.addEventListener('input', function() {
+                const val = parseFloat(this.value.replace(',', '.'));
+                
+                if (!isNaN(val) && val >= minVal && val <= maxVal) {
+                    btnFinalizar.disabled = false;
+                    inputDiagramaFinal.classList.remove('is-invalid', 'border-danger');
+                    inputDiagramaFinal.classList.add('is-valid', 'border-success', 'border-2');
+                    feedbackFinal.classList.add('d-none');
+                } else {
+                    btnFinalizar.disabled = true;
+                    inputDiagramaFinal.classList.remove('is-valid', 'border-success', 'border-2');
+                    
+                    if (this.value !== '') {
+                        inputDiagramaFinal.classList.add('is-invalid', 'border-danger');
+                        feedbackFinal.classList.remove('d-none');
+                    } else {
+                        inputDiagramaFinal.classList.remove('is-invalid', 'border-danger');
+                        feedbackFinal.classList.add('d-none');
+                    }
+                }
+            });
+        }
+    });
+</script>
 {% endblock %}

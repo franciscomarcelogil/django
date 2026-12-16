@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold">Gestión de Inventario</h2>
+        <div>
+            <a href="{% url 'informe_stock' %}" class="btn btn-danger fw-bold shadow-sm">
+                <i class="bi bi-file-earmark-pdf"></i> Informe: Stock Bajo Mínimo
+            </a>
+        </div>
+    </div>
+
+    <form class="d-flex mb-4" method="GET">
+        <input class="form-control me-2 shadow-sm" type="search" name="q" placeholder="Buscar material por nombre o tipo..." value="{{ query }}">
+        <button class="btn btn-primary shadow-sm" type="submit">Buscar</button>
+    </form>
+
+    <div class="card shadow-sm border-0 bg-white">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Material</th>
+                        <th>Stock Actual</th>
+                        <th>Mínimo</th>
+                        <th>Costo Promedio</th>
+                        <th>Precio Venta</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in materiales %}
+                    <tr class="{% if m.stockActual < m.stockMinimo %}table-danger{% elif m.stockMinimo == 0 %}table-warning{% endif %}">
+                        <td><span class="fw-bold">{{ m.nombre }}</span><br><small class="text-muted">{{ m.tipo }}</small></td>
+                        <td><span class="badge {% if m.stockActual < m.stockMinimo %}bg-danger{% else %}bg-info{% endif %}">{{ m.stockActual }}</span></td>
+                        <td>
+                            {% if m.stockMinimo == 0 %}
+                            <span class="text-muted">CARGUE MÍNIMO</span>
+                            {% else %}
+                            {{ m.stockMinimo }}
+                            {% endif %}
+                        </td>
+                        <td>${{ m.costo_unidad }}</td>
+                        <td><span class="text-success fw-bold">${{ m.precio_venta }}</span></td>
+                        <td class="text-center">
+                            <a href="{% url 'detalle_material' m.id %}" class="btn btn-sm btn-primary">
+                                Ver y Gestionar
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center p-4">No se encontraron materiales.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

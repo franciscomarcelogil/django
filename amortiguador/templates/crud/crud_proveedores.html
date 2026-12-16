@@ -1,0 +1,63 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Gestión de Proveedores{% endblock %}
+{% block crud_btn_nuevo %}Nuevo Proveedor{% endblock %}
+{% block crud_placeholder %}Buscar por CUIT, nombre, apellido o teléfono...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_proveedores' %}{% endblock %}
+{% block modal_crear_titulo %}Nuevo Proveedor{% endblock %}
+{% block modal_editar_titulo %}Editar Proveedor{% endblock %}
+{% block modal_crear_action %}{% url 'crear_proveedor' %}{% endblock %}
+
+{% block crud_thead %}
+<th>CUIT</th>
+<th>Nombre y Apellido</th>
+<th>Teléfono</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td class="fw-bold">{{ item.cuit }}</td>
+  <td>{{ item.nombre }} {{ item.apellido }}</td>
+  <td>{{ item.telefono|default:'-' }}</td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Proveedor: {{ item.nombre }} {{ item.apellido }}"
+        data-detalle="CUIT: {{ item.cuit }}||Nombre: {{ item.nombre }}||Apellido: {{ item.apellido }}||Teléfono: {{ item.telefono|default:'-' }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_proveedor' item.id %}"
+        data-f-cuit="{{ item.cuit }}"
+        data-f-nombre="{{ item.nombre }}"
+        data-f-apellido="{{ item.apellido }}"
+        data-f-telefono="{{ item.telefono }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_proveedor' item.id %}"
+        data-label="{{ item.nombre }} {{ item.apellido }} (CUIT: {{ item.cuit }})"
+        data-warning="Si posee compras o materiales asociados, la eliminación será bloqueada.">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="mb-3"><label class="form-label fw-bold">CUIT *</label><input type="text" name="cuit" maxlength="13" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Nombre *</label><input type="text" name="nombre" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Apellido *</label><input type="text" name="apellido" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Teléfono</label><input type="text" name="telefono" class="form-control"></div>
+{% endblock %}
+
+{% block form_campos_editar %}
+<div class="mb-3"><label class="form-label fw-bold">CUIT *</label><input type="text" name="cuit" maxlength="13" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Nombre *</label><input type="text" name="nombre" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Apellido *</label><input type="text" name="apellido" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Teléfono</label><input type="text" name="telefono" class="form-control"></div>
+{% endblock %}

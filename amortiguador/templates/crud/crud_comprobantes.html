@@ -1,0 +1,76 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Gestión de Comprobantes{% endblock %}
+{% block crud_btn_nuevo %}Nuevo Comprobante{% endblock %}
+{% block crud_placeholder %}Buscar por ID, N° Pedido o DNI/apellido del cliente...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_comprobantes' %}{% endblock %}
+{% block modal_crear_titulo %}Nuevo Comprobante{% endblock %}
+{% block modal_editar_titulo %}Editar Comprobante{% endblock %}
+{% block modal_crear_action %}{% url 'crear_comprobante' %}{% endblock %}
+
+{% block crud_thead %}
+<th>ID</th>
+<th>Pedido</th>
+<th>Cliente</th>
+<th>Fecha Creación</th>
+<th>Contenido</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td class="fw-bold">#{{ item.id }}</td>
+  <td>Pedido #{{ item.pedido.id }}</td>
+  <td>{{ item.pedido.cliente.nombre }} {{ item.pedido.cliente.apellido }}</td>
+  <td>{{ item.fecha_creacion|date:'d/m/Y H:i' }}</td>
+  <td><code class="small">{{ item.contenido_str|truncatechars:60 }}</code></td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Comprobante #{{ item.id }}"
+        data-detalle="Pedido: #{{ item.pedido.id }} ({{ item.pedido.cliente }})||Fecha Creación: {{ item.fecha_creacion|date:'d/m/Y H:i' }}||Contenido JSON: {{ item.contenido_str }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_comprobante' item.id %}"
+        data-f-pedido="{{ item.pedido.id }}"
+        data-f-contenido="{{ item.contenido_str }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_comprobante' item.id %}"
+        data-label="Comprobante #{{ item.id }}">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="mb-3">
+  <label class="form-label fw-bold">Pedido *</label>
+  <select name="pedido" class="form-select" required>
+    {% for p in pedidos %}<option value="{{ p.id }}">Pedido #{{ p.id }} - {{ p.cliente }}</option>{% endfor %}
+  </select>
+</div>
+<div class="mb-3">
+  <label class="form-label fw-bold">Contenido (JSON) *</label>
+  <textarea name="contenido" rows="6" class="form-control font-monospace" required>{}</textarea>
+</div>
+{% endblock %}
+
+{% block form_campos_editar %}
+<div class="mb-3">
+  <label class="form-label fw-bold">Pedido *</label>
+  <select name="pedido" class="form-select" required>
+    {% for p in pedidos %}<option value="{{ p.id }}">Pedido #{{ p.id }} - {{ p.cliente }}</option>{% endfor %}
+  </select>
+</div>
+<div class="mb-3">
+  <label class="form-label fw-bold">Contenido (JSON) *</label>
+  <textarea name="contenido" rows="6" class="form-control font-monospace" required></textarea>
+</div>
+{% endblock %}

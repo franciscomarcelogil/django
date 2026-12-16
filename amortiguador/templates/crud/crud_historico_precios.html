@@ -1,0 +1,59 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Histórico de Precios de Materiales{% endblock %}
+{% block crud_btn_nuevo %}Nuevo Precio Histórico{% endblock %}
+{% block crud_placeholder %}Buscar por nombre de material...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_historico_precios' %}{% endblock %}
+{% block modal_crear_titulo %}Registrar Precio Histórico{% endblock %}
+{% block modal_editar_titulo %}Editar Precio Histórico{% endblock %}
+{% block modal_crear_action %}{% url 'crear_historico_precio' %}{% endblock %}
+
+{% block crud_thead %}
+<th>Material</th>
+<th>Precio de Venta</th>
+<th>Fecha de Vigencia</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td class="fw-bold">{{ item.material.nombre }}</td>
+  <td>${{ item.precio_venta }}</td>
+  <td>{{ item.fecha_de_vigencia|date:'d/m/Y H:i' }}</td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Histórico de Precio #{{ item.id }}"
+        data-detalle="Material: {{ item.material.nombre }}||Precio Venta: ${{ item.precio_venta }}||Fecha de Vigencia: {{ item.fecha_de_vigencia|date:'d/m/Y H:i' }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_historico_precio' item.id %}"
+        data-f-material="{{ item.material.id }}"
+        data-f-precio_venta="{{ item.precio_venta|stringformat:'.2f' }}"
+        data-f-fecha_de_vigencia="{{ item.fecha_de_vigencia|date:'Y-m-d\TH:i' }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_historico_precio' item.id %}"
+        data-label="{{ item.material.nombre }} (${{ item.precio_venta }})">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="mb-3"><label class="form-label fw-bold">Material *</label><select name="material" class="form-select" required>{% for m in materiales %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}</select></div>
+<div class="mb-3"><label class="form-label fw-bold">Precio de Venta ($) *</label><input type="number" step="0.01" name="precio_venta" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Fecha de Vigencia</label><input type="datetime-local" name="fecha_de_vigencia" class="form-control"></div>
+{% endblock %}
+
+{% block form_campos_editar %}
+<div class="mb-3"><label class="form-label fw-bold">Material *</label><select name="material" class="form-select" required>{% for m in materiales %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}</select></div>
+<div class="mb-3"><label class="form-label fw-bold">Precio de Venta ($) *</label><input type="number" step="0.01" name="precio_venta" class="form-control" required></div>
+<div class="mb-3"><label class="form-label fw-bold">Fecha de Vigencia</label><input type="datetime-local" name="fecha_de_vigencia" class="form-control"></div>
+{% endblock %}

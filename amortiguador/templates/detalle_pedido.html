@@ -1,169 +1,838 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container mt-4">
-  <div class="card shadow-sm">
-    <div class="card-body">
-      {% if messages %}
-      <div class="mb-3">
-        {% for message in messages %}
-        <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'warning' %}warning{% elif message.tags == 'success' %}success{% else %}info{% endif %} mb-2">
-          {{ message }}
-        </div>
-        {% endfor %}
+<style>
+  .modal-header { background-color: #ffffff !important; border-bottom: 1px solid #dee2e6 !important; }
+  .modal-title { color: #212529 !important; font-weight: 700 !important; }
+  .btn-close { filter: none !important; }
+  .main-card {
+    border: none; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    border-radius: 12px; margin-bottom: 1.5rem; overflow: hidden; background-color: #fff;
+  }
+  .main-card > .card-header {
+    background-color: transparent; border-bottom: 1px solid rgba(0,0,0,.05);
+    padding: 1.15rem 1.5rem; font-weight: 700;
+  }
+  .state-pill--cancelada {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+  }
+  
+  .receipt-table th {
+    background-color: #f8f9fa; color: #6c757d; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.5px; font-size: 0.72rem; border-bottom: 2px solid #e9ecef; padding: 0.85rem 1rem;
+  }
+  .receipt-table td { vertical-align: middle; padding: 0.85rem 1rem; border-bottom: 1px dashed #e9ecef; font-size: 0.9rem; }
+  .receipt-table tbody tr:last-child td { border-bottom: none; }
+  .summary-box { background-color: #f8f9fa; border-top: 1px solid #e9ecef; padding: 1.25rem; }
+  .summary-box.success-theme { background-color: #f0fdf4; border-top: 1px solid #d1fae5; }
+</style>
+
+<div class="container-fluid mt-4 mb-5" style="max-width: 1400px;">
+  
+  <!-- TÍTULO SUPERIOR -->
+  <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+    <div>
+      <div class="text-uppercase fw-bold text-muted small mb-1" style="letter-spacing: 1px;">Gestión de Taller</div>
+      <div class="d-flex align-items-center gap-3">
+        <h2 class="fw-bold mb-0 text-dark">Detalle del Pedido #{{ pedido.id }}</h2>
+        <span class="state-pill state-pill--{{ pedido.estado|slugify }} px-3 py-1">{{ pedido.estado|capfirst }}</span>
       </div>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      {% if mensaje_exito %}
+        <span class="text-success fw-bold bg-success-subtle px-3 py-2 rounded"><i class="bi bi-check-circle me-1"></i>{{ mensaje_exito }}</span>
       {% endif %}
+      <a href="{% url 'listapedidos' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Volver a pedidos
+      </a>
+    </div>
+  </div>
 
-      <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-          <h3 class="mb-0">Detalle del Pedido</h3>
-          <small class="text-muted">ID: {{ pedido.id }} &nbsp; • &nbsp; Cliente: {{ pedido.cliente.nombre }}</small>
+  <!-- BLOQUE SUPERIOR -->
+  <div class="row g-4 align-items-stretch mb-2">
+    
+    <div class="col-lg-8">
+      <div class="card main-card h-100 mb-0">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span class="text-dark fs-5"><i class="bi bi-info-circle text-primary me-2"></i>Información General del Pedido</span>
+          {% if pedido.cancelado %}
+            <span class="badge bg-danger py-2 px-3"><i class="bi bi-x-circle me-1"></i>Pedido Cancelado</span>
+          {% elif pedido.fechaSalidaReal %}
+            <span class="badge bg-success py-2 px-3"><i class="bi bi-check-all me-1"></i>Retirado el {{ pedido.fechaSalidaReal|date:"d/m/Y" }}</span>
+          {% endif %}
         </div>
-        <div class="text-end">
-          <span class="badge {% if pedido.estado == 'pendiente' %}bg-warning text-dark{% elif pedido.estado == 'revisado' %}bg-success{% elif pedido.estado == 'terminado' %}bg-primary{% elif pedido.estado == 'listo para retirar' %}bg-info text-dark{% else %}bg-secondary{% endif %}">{{ pedido.estado }}</span>
-        </div>
-      </div>
-
-      <hr />
-
-      <h5 class="mb-3">Tareas asociadas</h5>
-      <div class="row g-3">
-        {% for tarea in tareas %}
-        <div class="col-12">
-          <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center bg-dark text-white">
-              <div class="fw-bold">Serie: {{ tarea.amortiguador.nroSerieamortiguador }}</div>
-              <div>
-                <span class="badge bg-info text-dark me-1">Prioridad: {{ tarea.prioridad }}</span>
-                <span class="badge {% if tarea.estado == 'revisada' %}bg-success{% elif tarea.estado == 'por reparar' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ tarea.estado }}</span>
+        <div class="card-body p-4">
+          <div class="row g-4">
+            
+            <div class="col-md-6 border-end-md">
+              <div class="text-uppercase fw-bold text-primary small mb-3" style="letter-spacing: 0.5px;">
+                <i class="bi bi-box-seam me-1"></i> Datos del Pedido
               </div>
-            </div>
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center">
-                <div>
-                  <p class="mb-1"><strong>Operario:</strong> {{ tarea.operario.nombre }} {{ tarea.operario.apellido }}</p>
-                  <p class="mb-0 text-muted small">Legajo: {{ tarea.operario.legajo }}</p>
+              
+              <div class="row g-3 mb-3">
+                <div class="col-6">
+                  <div class="text-uppercase fw-bold text-secondary mb-1" style="font-size: 0.68rem;">Creación</div>
+                  <div class="fw-semibold text-dark small">{{ pedido.fechaingreso|date:"d/m/Y - H:i" }}</div>
                 </div>
-                <div class="d-flex gap-2">
-                  {% if pedido.estado == 'revisado' %}
-                  <a href="/historial_amortiguador/{{ tarea.id }}/" class="btn btn-primary btn-sm">Ver historial</a>
-                  {% endif %}
-                  {% if pedido.estado == 'revisado' or pedido.estado == 'por reparar' %}
-                    {% if tarea.estado == 'revisada' or tarea.estado == 'por reparar' %}
-                    <a href="/detalle_tarea/{{ tarea.id }}/" class="btn btn-outline-secondary btn-sm">Gestionar tarea</a>
+                <div class="col-6">
+                  <div class="text-uppercase fw-bold text-secondary mb-1" style="font-size: 0.68rem;">Última Modificación</div>
+                  <div class="fw-semibold text-dark small">{{ pedido.fecha_ultimo_cambio|date:"d/m/Y - H:i" }}</div>
+                </div>
+              </div>
+
+              {% if pedido.fechaSalidaEstimada %}
+                {% if pedido.fechaSalidaEstimada < hoy and pedido.estado != 'terminado' and pedido.estado != 'retirado' and pedido.estado != 'notificado' %}
+                  <div class="alert alert-danger border-danger p-2 mb-0 rounded-3 d-flex justify-content-between align-items-center">
+                    <div class="small">
+                      <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+                      <strong class="text-danger">¡Atrasado!</strong> Límite: <strong>{{ pedido.fechaSalidaEstimada|date:'d/m/Y' }}</strong>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-danger fw-bold" data-bs-toggle="modal" data-bs-target="#modalEditarFechaLimite">Editar</button>
+                  </div>
+                {% else %}
+                  <div class="bg-light border p-2 px-3 rounded-3 d-flex justify-content-between align-items-center">
+                    <div>
+                      <span class="text-uppercase fw-bold text-secondary d-block" style="font-size: 0.65rem;"><i class="bi bi-clock-history me-1"></i>Fecha Límite Estimada</span>
+                      <span class="fw-bold text-dark">{{ pedido.fechaSalidaEstimada|date:'d/m/Y' }}</span>
+                    </div>
+                    {% if pedido.estado != 'terminado' and pedido.estado != 'retirado' and pedido.estado != 'notificado' %}
+                      <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalEditarFechaLimite">Editar</button>
                     {% endif %}
-                  {% endif %}
+                  </div>
+                {% endif %}
+              {% else %}
+                <div class="bg-light border p-2 px-3 rounded-3 text-muted small">
+                  <i class="bi bi-calendar-x me-1"></i>Fecha límite aún no definida
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="col-md-6 ps-md-4">
+              <div class="text-uppercase fw-bold text-success small mb-3" style="letter-spacing: 0.5px;">
+                <i class="bi bi-person-badge me-1"></i> Datos del Cliente
+              </div>
+
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="bg-success bg-opacity-10 text-success rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 46px; height: 46px;">
+                  <i class="bi bi-person-fill fs-4"></i>
+                </div>
+                <div>
+                  <h5 class="fw-bold mb-0 text-dark">{{ pedido.cliente.nombre }} {{ pedido.cliente.apellido }}</h5>
+                  <span class="badge bg-secondary mt-1">DNI: {{ pedido.cliente.dni }}</span>
+                </div>
+              </div>
+
+              <div class="d-flex flex-column gap-2 small">
+                <div class="d-flex justify-content-between align-items-center bg-light px-3 py-2 rounded border">
+                  <span class="text-dark fw-medium"><i class="bi bi-telephone text-success me-2"></i>{{ pedido.cliente.telefono }}</span>
+                  <a href="https://wa.me/{{ pedido.cliente.telefono|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-success btn-sm py-0 px-2 fw-bold">
+                    <i class="bi bi-whatsapp me-1"></i> WhatsApp
+                  </a>
+                </div>
+                <div class="px-1 text-muted text-truncate" title="{{ pedido.cliente.correo }}">
+                  <i class="bi bi-envelope me-2 text-primary"></i>{{ pedido.cliente.correo|default:"Sin correo registrado" }}
                 </div>
               </div>
             </div>
+
           </div>
         </div>
-        {% empty %}
-        <div class="col-12">
-          <div class="alert alert-info">No hay tareas asociadas a este pedido.</div>
-        </div>
-        {% endfor %}
       </div>
+    </div>
 
-      <div class="mt-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          {% if pedido.estado == 'pendiente' %}
-          <form method="post" class="d-inline">
-            {% csrf_token %}
-            <input type="hidden" name="accion" value="crear_tarea" />
-            <button type="submit" class="btn btn-outline-primary btn-sm">Crear nueva tarea</button>
-          </form>
-          {% endif %}
-
-          {% if pedido.estado == 'revisado' %}
-          <a href="?editar_plan=1" class="btn btn-outline-primary btn-sm">Hacer cambios</a>
-          {% endif %}
-
-          {% if pedido.fechaSalidaEstimada and pedido.estado != 'revisado' and pedido.estado != 'por reparar' %}
-          <div class="small text-muted mt-2">Fecha limite estimada: {{ pedido.fechaSalidaEstimada|date:'d/m/Y' }}</div>
-          {% endif %}
+    <div class="col-lg-4">
+      <div class="card main-card h-100 mb-0">
+        <div class="card-header">
+          <span class="text-dark fs-5"><i class="bi bi-lightning-charge text-warning me-2"></i>Acciones del Pedido</span>
         </div>
-
-        <div class="d-flex flex-wrap align-items-end gap-2">
-          {% if mensaje_exito %}
-          <div class="alert alert-success d-inline-block mb-0 me-2">{{ mensaje_exito }}</div>
+        <div class="card-body p-4 d-flex flex-column justify-content-center gap-2">
+          
+          {% if pedido.estado == 'terminado' or pedido.estado == 'retirado' or pedido.estado == 'notificado' %}
+            <form method="post" class="m-0">
+              {% csrf_token %}
+              <button type="submit" name="accion" value="emitir_comprobante" class="btn btn-outline-primary w-100 fw-semibold">
+                <i class="bi bi-file-earmark-pdf me-2"></i> Generar Comprobante
+              </button>
+            </form>
+            <form method="post" class="m-0">
+              {% csrf_token %}
+              <button type="submit" name="accion" value="enviar_comprobante" class="btn btn-primary w-100 fw-semibold">
+                <i class="bi bi-envelope-paper me-2"></i> Enviar por Email
+              </button>
+            </form>
+            
+            {% if pedido.estado == 'notificado' %}
+              <form method="post" class="m-0 mt-1">
+                {% csrf_token %}
+                <button type="submit" name="accion" value="retirar_pedido" class="btn btn-success w-100 fw-bold py-2 shadow-sm">
+                  <i class="bi bi-box-arrow-right me-2"></i> Entregar al Cliente
+                </button>
+              </form>
+            {% endif %}
           {% endif %}
 
-          {% if pedido.estado == 'terminado' %}
-          <form method="post" class="d-inline">
-            {% csrf_token %}
-            <button type="submit" name="accion" value="marcar_listo_retirar" class="btn btn-warning btn-sm">Listo para retirar</button>
-          </form>
+          {% if pedido.estado == 'retirado' or pedido.estado == 'asignado' or pedido.estado == 'pendiente' %}
+            <button type="button" class="btn btn-outline-danger w-100 fw-semibold mt-auto" data-confirm-action="borrar_pedido" data-confirm-url="{% url 'detalle_pedido' pedido.id %}" data-confirm-title="Eliminar pedido" data-confirm-message="¿Está seguro que desea eliminar este pedido y todas sus tareas asociadas?" data-confirm-button="Eliminar Definitivamente" data-confirm-button-class="btn-danger" data-confirm-pedido-id="{{ pedido.id }}">
+              <i class="bi bi-trash3 me-2"></i> Eliminar Pedido
+            </button>
+          {% elif pedido.estado != 'terminado' and pedido.estado != 'notificado' %}
+            <div class="text-center text-muted small py-3">
+              <i class="bi bi-hourglass-split fs-4 d-block mb-1"></i>
+              Las acciones de comprobante y retiro se habilitarán al finalizar el trabajo.
+            </div>
           {% endif %}
 
-          {% if pedido.estado == 'terminado' or pedido.estado == 'listo para retirar' %}
-          <form method="post" class="d-inline">
-            {% csrf_token %}
-            <button type="submit" name="accion" value="emitir_comprobante" class="btn btn-outline-primary btn-sm">Emitir comprobante</button>
-          </form>
-          <form method="post" class="d-inline">
-            {% csrf_token %}
-            <button type="submit" name="accion" value="enviar_comprobante" class="btn btn-primary btn-sm">Enviar comprobante</button>
-          </form>
-          {% endif %}
         </div>
       </div>
+    </div>
 
-      {% if editar_plan %}
-      <div class="card mt-3">
-        <div class="card-body">
-          <h6 class="card-title mb-3">Cambios del plan del pedido</h6>
-          <form action="" method="post" class="row g-2 align-items-end">
-            {% csrf_token %}
-            <input type="hidden" name="accion" value="actualizar_plan" />
-            <div class="col-sm-6 col-md-4">
-              <label for="fecha_limite" class="form-label mb-1">Fecha limite del pedido</label>
-              <input
-                type="date"
-                id="fecha_limite"
-                name="fecha_limite"
-                value="{% if pedido.fechaSalidaEstimada %}{{ pedido.fechaSalidaEstimada|date:'Y-m-d' }}{% endif %}"
-                class="form-control form-control-sm"
-                required
-              />
-            </div>
-            <div class="col-sm-6 col-md-3">
-              <button type="submit" class="btn btn-primary btn-sm">Guardar fecha limite</button>
-            </div>
-          </form>
+  </div>
 
-          {% if tareas_reparacion_editables %}
-          <hr />
-          <p class="mb-2 text-muted small">Para ajustar materiales maximos por tarea, entra a cada tarea de reparacion:</p>
-          <div class="d-flex flex-wrap gap-2">
-            {% for tarea_editable in tareas_reparacion_editables %}
-            <a href="/detalle_tarea/{{ tarea_editable.id }}/" class="btn btn-outline-secondary btn-sm">
-              Editar materiales tarea #{{ tarea_editable.id }}
-            </a>
+  <!-- BLOQUE INFERIOR -->
+  <div class="row g-4 mt-1 align-items-start">
+    
+    <!-- COLUMNA IZQUIERDA (2/3): TAREAS ASOCIADAS -->
+    <div class="col-lg-8">
+      <div class="card main-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span class="text-dark fs-5"><i class="bi bi-list-task text-primary me-2"></i>Tareas Asociadas ({{ tareas|length }})</span>
+          <div class="d-flex gap-2">
+            {% if pedido.estado == 'revisado' %}
+              <form method="post" id="form-guardar-revision" class="m-0">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="guardar_revision_global">
+                <input type="hidden" name="decisiones" id="input-decisiones">
+                <button type="button" onclick="guardarRevision()" class="btn btn-success btn-sm fw-bold shadow-sm">
+                  <i class="bi bi-save me-1"></i> Guardar Revisión
+                </button>
+              </form>
+            {% endif %}
+            
+            {% if pedido.estado == 'pendiente' %}
+              <form method="post" class="m-0">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="crear_tarea" />
+                <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-plus-lg me-1"></i>Agregar Tarea</button>
+              </form>
+              {% if tareas %}
+              <form method="post" class="m-0">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="finalizar_creacion_pedido">
+                <button type="submit" class="btn btn-success btn-sm fw-bold"><i class="bi bi-check2-all me-1"></i>Confirmar Asignaciones</button>
+              </form>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+        
+        <div class="card-body p-4 bg-light">
+          <div class="row row-cols-1 row-cols-md-2 g-3">
+            {% for tarea in tareas %}
+            <div class="col {% if tarea.estado == 'no revisada' %}task-no-revisada{% endif %}"
+                 data-tarea-id="{{ tarea.id }}"
+                 data-tarea-serie="{{ tarea.amortiguador.nroSerieamortiguador }}">
+              <article class="card entity-card h-100 shadow-sm border-0" style="border-radius: 12px;">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-start gap-2 pt-3 px-3">
+                  <div>
+                    <div class="fw-bold fs-5 text-dark">Tarea #{{ tarea.id }}</div>
+                    <small class="text-muted d-block mt-1">
+                      <i class="bi bi-upc-scan me-1"></i>Serie: <strong class="text-dark">{{ tarea.amortiguador.nroSerieamortiguador }}</strong>
+                    </small>
+                  </div>
+                  <span class="state-pill state-pill--{{ tarea.estado|slugify }}">{{ tarea.estado|capfirst }}</span>
+                </div>
+
+                <div class="card-body d-flex flex-column gap-3 p-3 bg-white">
+                  <div class="small text-muted">
+                    <i class="bi bi-gear me-1 text-secondary"></i>Modelo: 
+                    <strong class="text-dark">{{ tarea.amortiguador.fichaamortiguador.nombregenerico }}</strong>
+                    <span class="text-muted">({{ tarea.amortiguador.fichaamortiguador.nroseriegenerico }})</span>
+                  </div>
+
+                  {% if tarea.estado == 'pendiente' %}
+                    <div class="bg-light p-2 rounded border d-flex justify-content-between align-items-center small">
+                      <div>
+                        <span class="text-uppercase fw-bold text-secondary d-block" style="font-size: 0.65rem;">Operario Asignado</span>
+                        <span class="fw-semibold text-dark">
+                          <i class="bi bi-person-fill-gear text-primary me-1"></i>{{ tarea.operario.nombre }} {{ tarea.operario.apellido }}
+                        </span>
+                      </div>
+                      <span class="badge bg-secondary bg-opacity-10 text-secondary border">Legajo: {{ tarea.operario.legajo }}</span>
+                    </div>
+                  {% else %}
+                    <div class="row g-2 small text-muted bg-light p-2 rounded border">
+                      <div class="col-4 border-end">
+                        <div class="text-uppercase fw-bold text-secondary" style="font-size: 0.65rem;">Operario</div>
+                        <div class="fw-semibold text-dark text-truncate" title="{{ tarea.operario.nombre }} {{ tarea.operario.apellido }}">{{ tarea.operario.nombre }} {{ tarea.operario.apellido }}</div>
+                      </div>
+                      <div class="col-4 border-end ps-2">
+                        <div class="text-uppercase fw-bold text-secondary" style="font-size: 0.65rem;">
+                          {% if tarea.estado == 'no revisada' %}Sugerencia{% else %}Tipo{% endif %}
+                        </div>
+                        <div class="fw-bold text-primary">
+                          {% if tarea.estado == 'no revisada' %}
+                            {% if tarea.observacion and tarea.observacion.sugerencia_tecnica %}
+                              {{ tarea.observacion.sugerencia_tecnica|capfirst }}
+                            {% else %}
+                              A definir
+                            {% endif %}
+                          {% else %}
+                            {% if tarea.tipoTarea %}
+                              {{ tarea.tipoTarea|capfirst }}
+                            {% elif tarea.observacion and tarea.observacion.sugerencia_tecnica %}
+                              {{ tarea.observacion.sugerencia_tecnica|capfirst }}
+                            {% else %}
+                              A definir
+                            {% endif %}
+                          {% endif %}
+                        </div>
+                      </div>
+                      <div class="col-4 ps-2">
+                        <div class="text-uppercase fw-bold text-secondary" style="font-size: 0.65rem;">Fuerza Inicial</div>
+                        <div class="fw-bold text-dark">{% if tarea.observacion %}{{ tarea.observacion.valor_diagrama }} N{% else %}-{% endif %}</div>
+                      </div>
+                    </div>
+
+                    {% if tarea.observacion and tarea.observacion.detalle_operario %}
+                      <div class="p-2 bg-body-tertiary border-start border-3 border-info rounded small">
+                        <div class="fw-bold text-dark mb-1" style="font-size: 0.7rem;"><i class="bi bi-chat-left-text me-1"></i>Observación:</div>
+                        <div class="text-muted text-truncate" title="{{ tarea.observacion.detalle_operario }}">{{ tarea.observacion.detalle_operario }}</div>
+                      </div>
+                    {% endif %}
+
+                    <div class="mt-auto">
+                      <div class="fw-bold text-dark small mb-1" style="font-size: 0.7rem;"><i class="bi bi-box-seam me-1"></i>Materiales sugeridos:</div>
+                      <div class="d-flex flex-wrap gap-1 align-items-center">
+                        {% for mt in tarea.materialtarea_set.all %}
+                          {% if tarea.estado == 'cancelada' %}
+                            <span class="badge text-bg-light border text-muted fw-medium px-2 py-1 text-decoration-line-through" style="font-size: 0.7rem;">
+                              {{ mt.material.tipo }} &bull; Sug: {{ mt.stockrecomendado }} (Usado: {{ mt.stockusado|default:0 }})
+                            </span>
+                          {% else %}
+                            <span class="badge text-bg-light border text-dark fw-medium px-2 py-1" style="font-size: 0.7rem;">
+                              {{ mt.material.tipo }} &bull; <strong class="text-primary">{{ mt.stockrecomendado }}</strong>
+                            </span>
+                          {% endif %}
+                        {% empty %}
+                          <span class="text-muted small fst-italic" style="font-size: 0.75rem;">Sin materiales</span>
+                        {% endfor %}
+                      </div>
+                    </div>
+                  {% endif %}
+                </div>
+
+                <!-- FOOTER DE ACCIONES EN MEMORIA (Revisión sin botón Control) -->
+                {% if tarea.estado == 'no revisada' and pedido.estado == 'revisado' %}
+                  <div class="card-footer bg-light border-top p-2 d-flex flex-column gap-1" id="footer-actions-{{ tarea.id }}">
+                    <div class="d-flex gap-1 flex-wrap">
+                      <button type="button" class="btn btn-outline-danger btn-sm flex-grow-1" onclick="iniciarRechazo({{ tarea.id }})">✗ Rechazar</button>
+                      <button type="button" class="btn btn-success btn-sm flex-grow-1 fw-bold" onclick="registrarDecision({{ tarea.id }}, 'aprobar')">✓ Aprobar</button>
+                    </div>
+                    <div class="d-flex gap-1 mt-1">
+                      <a href="{% url 'detalle_tarea' tarea.id %}" class="btn btn-outline-primary btn-sm flex-grow-1">Gestionar Tarea</a>
+                      <a href="{% url 'historial_amortiguador' tarea.id %}" class="btn btn-outline-secondary btn-sm flex-grow-1"><i class="bi bi-clock-history me-1"></i>Historial</a>
+                    </div>
+                  </div>
+                  
+                  <div class="card-footer bg-white border-top p-2 d-none" id="footer-memory-{{ tarea.id }}">
+                    <div class="d-flex justify-content-between align-items-center w-100 mb-2">
+                      <span id="badge-memory-{{ tarea.id }}" class="small fw-bold px-2 py-1 rounded"></span>
+                      <button type="button" class="btn btn-link btn-sm text-decoration-none py-0 m-0 text-muted" onclick="editarDecision({{ tarea.id }})"><i class="bi bi-pencil me-1"></i>Editar</button>
+                    </div>
+                    <div class="d-flex gap-1 w-100">
+                      <a href="{% url 'detalle_tarea' tarea.id %}" class="btn btn-outline-primary btn-sm flex-grow-1">Gestionar Tarea</a>
+                      <a href="{% url 'historial_amortiguador' tarea.id %}" class="btn btn-outline-secondary btn-sm flex-grow-1"><i class="bi bi-clock-history me-1"></i>Historial</a>
+                    </div>
+                  </div>
+                {% else %}
+                  <!-- FOOTER STANDARD -->
+                  <div class="card-footer bg-light border-top p-2 d-flex gap-1 flex-wrap">
+                    {% if tarea.estado != 'pendiente' %}
+                      <a href="{% url 'detalle_tarea' tarea.id %}" class="btn btn-primary btn-sm flex-grow-1">
+                        {% if pedido.estado == 'aprobado' or pedido.estado == 'terminado' or pedido.estado == 'retirado' %}Ver detalle{% else %}Gestionar tarea{% endif %}
+                      </a>
+                    {% endif %}
+                    <div class="d-flex gap-1 w-100 mt-1">
+                      {% if pedido.estado == 'pendiente' or pedido.estado == 'asignado' %}
+                        {% if tarea.estado == 'pendiente' and not tarea.devuelta and not tarea.observacion %}
+                          <button type="button" class="btn btn-outline-warning btn-sm flex-grow-1" data-bs-toggle="modal" data-bs-target="#modalEditarTarea{{ tarea.id }}"><i class="bi bi-pencil"></i> Editar</button>
+                        {% endif %}
+                      {% endif %}
+                      <a href="{% url 'historial_amortiguador' tarea.id %}" class="btn btn-outline-secondary btn-sm flex-grow-1"><i class="bi bi-clock-history me-1"></i>Historial</a>
+                      {% if pedido.estado == 'pendiente' or pedido.estado == 'asignado' %}
+                        {% if tarea.estado == 'pendiente' and not tarea.devuelta and not tarea.observacion %}
+                          <button type="button" class="btn btn-outline-danger btn-sm" data-confirm-action="eliminar_tarea" data-confirm-url="{% url 'detalle_pedido' pedido.id %}" data-confirm-title="Eliminar tarea" data-confirm-message="Esta tarea solo puede eliminarse si sigue pendiente y sin diagnosticar." data-confirm-button="Eliminar" data-confirm-button-class="btn-danger" data-confirm-tarea-id="{{ tarea.id }}"><i class="bi bi-trash"></i></button>
+                        {% endif %}
+                      {% endif %}
+                    </div>
+                  </div>
+                {% endif %}
+                
+              </article>
+            </div>
+            {% empty %}
+            <div class="col-12">
+              <div class="alert alert-light border border-dashed text-center py-5 rounded-4 w-100 mb-0 bg-white">
+                <i class="bi bi-inbox fs-1 text-muted d-block mb-3"></i>
+                <h6 class="text-secondary fw-bold">Sin Tareas</h6>
+                <p class="text-muted small mb-0">No hay tareas asociadas a este pedido.</p>
+              </div>
+            </div>
             {% endfor %}
           </div>
-          {% else %}
-          <hr />
-          <div class="alert alert-info py-2 mb-0">No hay tareas de reparacion en estado por reparar para modificar materiales.</div>
-          {% endif %}
-          
-          <hr />
-          <div class="d-flex gap-2">
-            <form method="post" class="d-inline">
-              {% csrf_token %}
-              <button type="submit" name="accion" value="terminar_revision_pedido" class="btn btn-success btn-sm">Terminar revisión de pedido</button>
-            </form>
-            <a href="?" class="btn btn-outline-secondary btn-sm">Cancelar</a>
-          </div>
         </div>
       </div>
+
+      {% if pedido.estado == 'por reparar' or editar_plan %}
+      <div class="row g-3 mb-4">
+        {% if pedido.estado == 'por reparar' %}
+        <div class="col-md-6">
+          <div class="card main-card h-100 mb-0">
+            <div class="card-header"><span class="text-dark fs-6"><i class="bi bi-calendar-check text-primary me-2"></i>Gestión de Fechas</span></div>
+            <div class="card-body">
+              <form action="" method="post" class="d-flex flex-column gap-2 h-100 justify-content-between">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="actualizar_plan" />
+                <input type="date" id="fecha_limite" name="fecha_limite" value="{% if pedido.fechaSalidaEstimada %}{{ pedido.fechaSalidaEstimada|date:'Y-m-d' }}{% endif %}" class="form-control form-control-sm" required />
+                <button type="submit" class="btn btn-primary btn-sm w-100 mt-2">Guardar Plan</button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        {% if editar_plan %}
+        <div class="col-md-6">
+          <div class="card main-card border-warning border border-2 h-100 mb-0">
+            <div class="card-header"><span class="text-dark fs-6"><i class="bi bi-tools text-warning me-2"></i>Edición Manual</span></div>
+            <div class="card-body d-flex flex-column">
+              {% if tareas_reparacion_editables %}
+                <div class="d-flex flex-wrap gap-1 mb-3">
+                  {% for tarea_editable in tareas_reparacion_editables %}
+                    <a href="{% url 'detalle_tarea' tarea_editable.id %}" class="btn btn-outline-secondary btn-sm" style="font-size: 0.75rem;">Editar Tarea #{{ tarea_editable.id }}</a>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="alert alert-warning py-1 small mb-3">No hay tareas "Por Reparar" para modificar.</div>
+              {% endif %}
+              <div class="d-flex gap-2 mt-auto">
+                <form method="post" class="m-0 flex-grow-1">
+                  {% csrf_token %}
+                  <button type="submit" name="accion" value="terminar_revision_pedido" class="btn btn-success btn-sm w-100">Finalizar</button>
+                </form>
+                <a href="?" class="btn btn-outline-secondary btn-sm">Cancelar</a>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- COLUMNA DERECHA (1/3): CARD DE PRESUPUESTO -->
+    <div class="col-lg-4">
+      
+      {% if pedido.estado == 'presupuestado' or pedido.estado == 'aprobado' and not control and todastareasrevisadas %}
+        <div class="card main-card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="text-dark fs-5"><i class="bi bi-calculator text-primary me-2"></i>Presupuesto Estimado</span>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table receipt-table mb-0">
+                <thead>
+                  <tr>
+                    <th>Concepto</th>
+                    <th class="text-center">Cant.</th>
+                    <th class="text-end">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% if desglose_presupuesto %}
+                    <tr>
+                      <td>
+                        <div class="fw-bold text-dark">Revisión Técnica</div>
+                        <small class="text-muted">${{ desglose_presupuesto.precio_revision_unitario|floatformat:2 }} c/u</small>
+                      </td>
+                      <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ desglose_presupuesto.num_tareas }}</span></td>
+                      <td class="text-end fw-bold text-dark">${{ desglose_presupuesto.precio_revision_total|floatformat:2 }}</td>
+                    </tr>
+                    {% if desglose_presupuesto.num_tareas_reparacion > 0 %}
+                    <tr>
+                      <td>
+                        <div class="fw-bold text-dark">Mano de Obra</div>
+                        <small class="text-muted">${{ desglose_presupuesto.precio_mano_obra_unitario|floatformat:2 }} c/u</small>
+                      </td>
+                      <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ desglose_presupuesto.num_tareas_reparacion }}</span></td>
+                      <td class="text-end fw-bold text-dark">${{ desglose_presupuesto.total_mano_obra_reparacion|floatformat:2 }}</td>
+                    </tr>
+                    {% endif %}
+                    {% for material in desglose_presupuesto.desglose_materiales %}
+                    <tr>
+                      <td>
+                        <div class="fw-medium text-dark">{{ material.material }}</div>
+                        <small class="text-muted">${{ material.precio_unitario|floatformat:2 }} c/u</small>
+                      </td>
+                      <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ material.cantidad }}</span></td>
+                      <td class="text-end fw-bold text-dark">${{ material.subtotal|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="3" class="text-center text-muted py-4">No hay datos disponibles</td></tr>
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+
+            {% if desglose_presupuesto %}
+            <div class="summary-box d-flex flex-column gap-2 mx-3 mb-3 mt-2 rounded-3 border">
+              <div class="d-flex justify-content-between align-items-center text-muted small">
+                <span class="fw-bold text-uppercase">Subtotal Materiales</span>
+                <span class="fw-bold">${{ desglose_presupuesto.total_materiales|floatformat:2 }}</span>
+              </div>
+              <hr class="my-1 border-secondary opacity-25">
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <span class="fw-bold text-dark">TOTAL ESTIMADO</span>
+                <span class="fs-4 fw-bold text-primary">${{ desglose_presupuesto.total_general|floatformat:2 }}</span>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+          {% if pedido.estado == 'presupuestado' %}
+          <div class="card-footer bg-white p-3 d-flex flex-column gap-2 border-top-0">
+            <form method="post" class="m-0 d-flex gap-2">
+              {% csrf_token %}
+              <button type="button" class="btn btn-outline-danger flex-grow-1 fw-bold py-2"
+                      data-confirm-action="cancelar_presupuesto"
+                      data-confirm-url="{% url 'detalle_pedido' pedido.id %}"
+                      data-confirm-title="Rechazar Presupuesto"
+                      data-confirm-message="¿El cliente rechazó el presupuesto? Las tareas de reparación pasarán a canceladas (con stock usado = 0) y el pedido quedará terminado."
+                      data-confirm-button="Rechazar"
+                      data-confirm-button-class="btn-danger">
+                <i class="bi bi-x-lg me-1"></i> Rechazó
+              </button>
+              <button type="submit" name="accion" value="aprobar_presupuesto" class="btn btn-success flex-grow-1 fw-bold py-2 shadow-sm">
+                <i class="bi bi-check-lg me-1"></i> Aprobó
+              </button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+
+      
+
+      {% elif pedido.estado == 'terminado' or pedido.estado == 'retirado' or pedido.estado == 'notificado' %}
+        <div class="card main-card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="text-dark fs-5"><i class="bi bi-receipt text-success me-2"></i>Presupuesto Real</span>
+          </div>
+          {% if presupuesto_real %}
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table receipt-table mb-0">
+                <thead>
+                  <tr>
+                    <th>Concepto Usado</th>
+                    <th class="text-center">Cant.</th>
+                    <th class="text-end">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <div class="fw-bold text-dark">Revisión Técnica</div>
+                      <small class="text-muted">${{ presupuesto_real.precio_revision_unitario|floatformat:2 }} c/u</small>
+                    </td>
+                    <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ presupuesto_real.num_tareas }}</span></td>
+                    <td class="text-end fw-bold text-dark">${{ presupuesto_real.precio_revision_total|floatformat:2 }}</td>
+                  </tr>
+                  
+                  {% if presupuesto_real.num_tareas_reparacion > 0 %}
+                  <tr>
+                    <td>
+                      <div class="fw-bold text-dark">Mano de Obra</div>
+                      <small class="text-muted">${{ presupuesto_real.precio_mano_obra_unitario|floatformat:2 }} c/u</small>
+                    </td>
+                    <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ presupuesto_real.num_tareas_reparacion }}</span></td>
+                    <td class="text-end fw-bold text-dark">${{ presupuesto_real.total_mano_obra_reparacion|floatformat:2 }}</td>
+                  </tr>
+                  {% endif %}
+                  
+                  {% for material in presupuesto_real.desglose_materiales %}
+                  <tr>
+                    <td>
+                      <div class="fw-medium text-dark">{{ material.material }}</div>
+                      <small class="text-muted">${{ material.precio_unitario|floatformat:2 }} c/u</small>
+                    </td>
+                    <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ material.cantidad }}</span></td>
+                    <td class="text-end fw-bold text-dark">${{ material.subtotal|floatformat:2 }}</td>
+                  </tr>
+                  {% empty %}
+                  <tr><td colspan="3" class="text-center text-muted py-3 small">Sin materiales adicionales utilizados.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="summary-box success-theme d-flex flex-column gap-2 mx-3 mb-3 mt-2 rounded-3 border border-success border-opacity-25">
+              <div class="d-flex justify-content-between align-items-center text-muted small">
+                <span class="fw-bold text-uppercase text-success opacity-75">Subtotal Materiales</span>
+                <span class="fw-bold text-success opacity-75">${{ presupuesto_real.total_materiales_real|floatformat:2 }}</span>
+              </div>
+              <hr class="my-1 border-success opacity-25">
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <span class="fw-bold text-dark">TOTAL A COBRAR</span>
+                <span class="fs-4 fw-bold text-success">${{ presupuesto_real.total_general|floatformat:2 }}</span>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <div class="card-body p-4 text-center text-muted">
+            <p class="small mb-0">No hay desglose disponible para este pedido.</p>
+          </div>
+          {% endif %}
+        </div>
+
+      {% else %}
+        <div class="card main-card">
+          <div class="card-header">
+            <span class="text-dark fs-5"><i class="bi bi-calculator text-secondary me-2"></i>Presupuesto</span>
+          </div>
+          <div class="card-body p-4 text-center">
+            <div class="bg-light border border-dashed rounded-4 p-4">
+              <div class="bg-secondary bg-opacity-10 text-secondary rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 54px; height: 54px;">
+                <i class="bi bi-receipt-cutoff fs-4"></i>
+              </div>
+              <h6 class="fw-bold text-dark mb-2">Todavía no está presupuestado</h6>
+              <p class="text-muted small mb-0">
+                El presupuesto estimado se generará automáticamente una vez que los operarios completen la revisión técnica y se auditen las tareas.
+              </p>
+            </div>
+          </div>
+        </div>
       {% endif %}
 
-      <div class="mt-3">
-        <a href="/" class="btn btn-outline-secondary btn-sm">Volver</a>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODALES ORIGINALES MANTENIDOS -->
+{% for tarea in tareas %}
+  {% if tarea.estado == 'pendiente' %}
+  <div class="modal fade" id="modalEditarTarea{{ tarea.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-white border-bottom">
+          <h5 class="modal-title text-dark mb-0 fw-bold">Editar Asignación - Tarea #{{ tarea.id }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form method="post">
+          {% csrf_token %}
+          <div class="modal-body p-4">
+            <input type="hidden" name="accion" value="editar_tarea_asignacion">
+            <input type="hidden" name="tarea_id" value="{{ tarea.id }}">
+            <div class="alert alert-warning small border-0 bg-warning-subtle text-dark mb-4">
+              <i class="bi bi-info-circle-fill me-1"></i> Modificá el operario. Si te equivocaste de amortiguador, debés eliminar la tarea.
+            </div>
+            <div class="mb-4">
+              <label class="form-label fw-bold text-secondary text-uppercase" style="font-size: 0.8rem;">Operario Asignado</label>
+              <select name="operario" class="form-select" required>
+                {% for op in operarios_disponibles %}
+                  <option value="{{ op.id }}" {% if tarea.operario.id == op.id %}selected{% endif %}>{{ op.nombre }} {{ op.apellido }} (L: {{ op.legajo }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer bg-light border-top-0 p-3">
+            <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary px-4 fw-bold">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+{% endfor %}
+
+{% if pedido.fechaSalidaEstimada %}
+<div class="modal fade" id="modalEditarFechaLimite" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-white border-bottom">
+        <h5 class="modal-title text-dark mb-0 fw-bold"><i class="bi bi-calendar-event me-2"></i>Modificar Fecha Límite</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <input type="hidden" name="accion" value="editar_fecha_limite_pedido">
+          <div class="alert alert-info small border-0 bg-info-subtle text-dark mb-4">
+            <i class="bi bi-info-circle-fill me-1"></i> Límite actual: <strong>{{ pedido.fechaSalidaEstimada|date:'d/m/Y' }}</strong>.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold text-secondary text-uppercase" style="font-size: 0.8rem;">Nueva Fecha</label>
+            <input type="date" name="nueva_fecha_limite" class="form-control" value="{{ pedido.fechaSalidaEstimada|date:'Y-m-d' }}" required>
+          </div>
+        </div>
+        <div class="modal-footer bg-light border-top-0 p-3">
+          <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary px-4 fw-bold">Actualizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- MODAL GENÉRICO DE RECHAZO EN MEMORIA (Revisión) -->
+<div class="modal fade" id="modalRechazoMemoria" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-white border-bottom">
+        <h5 class="modal-title text-dark fw-bold"><i class="bi bi-exclamation-triangle text-danger me-2"></i>Motivo del Rechazo</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <input type="hidden" id="rechazo-tarea-id">
+        <p class="text-muted small mb-3">La tarea volverá a estado <strong>Pendiente</strong> (Devuelta) y el pedido regresará a <strong>En curso</strong> al guardar.</p>
+        <label class="form-label fw-bold small">Detallá el motivo para el operario <span class="text-danger">*</span></label>
+        <textarea id="rechazo-motivo" class="form-control" rows="4" placeholder="Ej: Faltó registrar un material..." required></textarea>
+      </div>
+      <div class="modal-footer bg-light border-top-0 p-3">
+        <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-danger fw-bold" onclick="confirmarRechazo()">Confirmar Rechazo</button>
       </div>
     </div>
   </div>
 </div>
 
+<!-- MODAL DE BLOQUEO SI QUEDAN TAREAS SIN REVISAR -->
+<div class="modal fade" id="modalTareasSinRevisar" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-white border-bottom">
+        <h5 class="modal-title text-dark fw-bold">
+          <i class="bi bi-exclamation-circle-fill text-warning me-2"></i>Tareas pendientes de revisión
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="text-dark mb-2">
+          No podés guardar la revisión porque todavía quedan <strong id="cantidad-tareas-sin-revisar">0</strong> tarea(s) sin auditar:
+        </p>
+        <ul id="lista-tareas-sin-revisar" class="list-group list-group-flush border rounded mb-3 small"></ul>
+        <p class="text-muted small mb-0">
+          Seleccioná <strong>✓ Aprobar</strong> o <strong>✗ Rechazar</strong> en cada una antes de guardar.
+        </p>
+      </div>
+      <div class="modal-footer bg-light border-top-0 p-3">
+        <button type="button" class="btn btn-primary px-4 fw-bold" data-bs-dismiss="modal">Entendido</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const pedidoId = {{ pedido.id }};
+  const memoriaKey = 'revision_pedido_' + pedidoId;
+  
+  let decisionesGlobales = JSON.parse(sessionStorage.getItem(memoriaKey)) || {};
+
+  document.addEventListener('DOMContentLoaded', function() {
+      for (const [tareaId, data] of Object.entries(decisionesGlobales)) {
+          actualizarUIVisual(tareaId, data.decision, data.motivo);
+      }
+  });
+
+  function registrarDecision(tareaId, decision, motivo = '') {
+      decisionesGlobales[tareaId] = { decision: decision, motivo: motivo };
+      sessionStorage.setItem(memoriaKey, JSON.stringify(decisionesGlobales));
+      actualizarUIVisual(tareaId, decision, motivo);
+  }
+
+  function actualizarUIVisual(tareaId, decision, motivo) {
+      const actionsFooter = document.getElementById(`footer-actions-${tareaId}`);
+      const memoryFooter = document.getElementById(`footer-memory-${tareaId}`);
+      const badge = document.getElementById(`badge-memory-${tareaId}`);
+      
+      if (!actionsFooter || !memoryFooter || !badge) return;
+
+      actionsFooter.classList.add('d-none');
+      memoryFooter.classList.remove('d-none');
+      
+      if (decision === 'aprobar') {
+          badge.className = 'small fw-bold px-2 py-1 rounded bg-success-subtle text-success border border-success-subtle';
+          badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Aprobada';
+      } else if (decision === 'rechazar') {
+          badge.className = 'small fw-bold px-2 py-1 rounded bg-danger-subtle text-danger border border-danger-subtle';
+          badge.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Rechazada (Motivo guardado)';
+      }
+  }
+
+  function iniciarRechazo(tareaId) {
+      document.getElementById('rechazo-tarea-id').value = tareaId;
+      document.getElementById('rechazo-motivo').value = '';
+      const modal = new bootstrap.Modal(document.getElementById('modalRechazoMemoria'));
+      modal.show();
+  }
+
+  function confirmarRechazo() {
+      const tareaId = document.getElementById('rechazo-tarea-id').value;
+      const motivo = document.getElementById('rechazo-motivo').value.trim();
+      
+      if (!motivo) {
+          alert('Por favor, ingresá un motivo de rechazo.');
+          document.getElementById('rechazo-motivo').focus();
+          return;
+      }
+      
+      registrarDecision(tareaId, 'rechazar', motivo);
+      bootstrap.Modal.getInstance(document.getElementById('modalRechazoMemoria')).hide();
+  }
+
+  function editarDecision(tareaId) {
+      delete decisionesGlobales[tareaId];
+      sessionStorage.setItem(memoriaKey, JSON.stringify(decisionesGlobales)); 
+      
+      document.getElementById(`footer-memory-${tareaId}`).classList.add('d-none');
+      document.getElementById(`footer-actions-${tareaId}`).classList.remove('d-none');
+  }
+
+  function guardarRevision() {
+      const tarjetasPendientes = document.querySelectorAll('.task-no-revisada');
+      const faltantes = [];
+
+      tarjetasPendientes.forEach(card => {
+          const tareaId = card.dataset.tareaId;
+          const serie = card.dataset.tareaSerie || 'Sin serie';
+          const dec = decisionesGlobales[tareaId];
+          if (!dec || (dec.decision !== 'aprobar' && dec.decision !== 'rechazar')) {
+              faltantes.push({ id: tareaId, serie: serie });
+          }
+      });
+
+      if (faltantes.length > 0) {
+          document.getElementById('cantidad-tareas-sin-revisar').textContent = faltantes.length;
+          const lista = document.getElementById('lista-tareas-sin-revisar');
+          lista.innerHTML = '';
+          faltantes.forEach(item => {
+              const li = document.createElement('li');
+              li.className = 'list-group-item d-flex justify-content-between align-items-center';
+              li.innerHTML = `<span><strong>Tarea #${item.id}</strong></span><span class="text-muted">Serie: ${item.serie}</span>`;
+              lista.appendChild(li);
+          });
+
+          const modal = new bootstrap.Modal(document.getElementById('modalTareasSinRevisar'));
+          modal.show();
+          return;
+      }
+      
+      document.getElementById('input-decisiones').value = JSON.stringify(decisionesGlobales);
+      sessionStorage.removeItem(memoriaKey);
+      document.getElementById('form-guardar-revision').submit();
+  }
+</script>
 {% endblock %}

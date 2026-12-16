@@ -1,101 +1,206 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container mt-3 bg-light p-4 rounded">
-  <div class="container mt-4">
-    <h2 class="mb-4">Panel de Tareas</h2>
-    <div class="mb-2">
-      <strong>Conectado como:</strong> {{ request.user.get_full_name|default:request.user.username }}
-      {% if request.user.operario %}
-        <small class="text-muted">(Operario: {{ request.user.operario.nombre }} {{ request.user.operario.apellido }})</small>
-      {% else %}
-        <small class="text-warning">No tiene operario asociado — puede simular uno con el selector.</small>
-      {% endif %}
+<div class="container dashboard-shell">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="position-relative" style="z-index: 1;">
+      <h1 class="fw-bold">Mis tareas asignadas</h1>
     </div>
+    
+  </div>
 
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="accion" value="elegiroperario" />
-      <div class="row g-2 align-items-end mb-3">
-        <div class="col-auto">
-          <label for="estado" class="form-label">Estado</label>
-          <select name="estado" id="estado" class="form-select">
-            <option value="" {% if not estadoselect %}selected{% endif %}>Todos</option>
-            <option value="pendiente" {% if estadoselect == 'pendiente' %}selected{% endif %}>Pendiente</option>
-            <option value="revisada" {% if estadoselect == 'revisada' %}selected{% endif %}>Revisada</option>
-            <option value="por reparar" {% if estadoselect == 'por reparar' %}selected{% endif %}>Por Reparar</option>
-            <option value="en reparacion" {% if estadoselect == 'en reparacion' %}selected{% endif %}>En Reparación</option>
-            <option value="terminada" {% if estadoselect == 'terminada' %}selected{% endif %}>Terminada</option>
+  <!-- Barra de Herramientas: Filtros (Django) y Ordenamiento (JS) -->
+  <div class="toolbar-modern mb-4">
+    <form method="GET" action="{% url 'paneltareas' %}">
+      <div class="row g-3 align-items-end">
+        
+        <!-- Filtro Búsqueda (Backend) -->
+        <div class="col-md-3">
+          <label class="form-label text-muted small mb-1">Buscar</label>
+          <input type="text" name="q" class="form-control" placeholder="ID o Serie" value="{{ query|default:'' }}">
+        </div>
+        
+        <!-- Filtro Estado (Backend) -->
+        <div class="col-md-3">
+          <label class="form-label text-muted small mb-1">Estado</label>
+          <select name="estado" class="form-select">
+            <option value="">Solo tareas activas</option>
+            {% for estado in estados_disponibles %}
+              <option value="{{ estado }}" {% if estado == estado_seleccionado %}selected{% endif %}>{{ estado|capfirst }}</option>
+            {% endfor %}
           </select>
         </div>
-        <div class="col-auto">
-          <label for="prioridad" class="form-label">Prioridad</label>
-          <select name="prioridad" id="prioridad" class="form-select">
-            <option value="" {% if not priority %}selected{% endif %}>Todas</option>
-            <option value="alta" {% if priority == 'alta' %}selected{% endif %}>Alta</option>
-            <option value="media" {% if priority == 'media' %}selected{% endif %}>Media</option>
-            <option value="baja" {% if priority == 'baja' %}selected{% endif %}>Baja</option>
+        
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary flex-grow-1">Filtrar</button>
+          <a href="{% url 'paneltareas' %}" class="btn btn-outline-secondary">Limpiar</a>
+        </div>
+
+        <!-- Ordenamiento Dinámico (Frontend JS) -->
+        <div class="col-md-3 ms-auto border-start ps-3">
+          <label class="form-label text-muted small mb-1">Ordenar por</label>
+          <select id="sortSelect" class="form-select">
+            <option value="recientes">Última actualización (Más recientes)</option>
+            <option value="antiguas">Última actualización (Más antiguas)</option>
+            <option value="id_desc">Nº de Tarea (Mayor a menor)</option>
           </select>
         </div>
-        <div class="col-auto">
-          <button type="submit" class="btn btn-primary">Aplicar filtros</button>
-        </div>
+
       </div>
     </form>
+  </div>
 
-    {% if error %}
-      <div class="alert alert-warning">{{ error }}</div>
-    {% endif %}
-
-    {% with tasks=tareas_info|default:tareas %}
-      <h3>Tareas Pendientes{% if operario %} para {{ operario.nombre }} {{ operario.apellido }}{% endif %}</h3>
-      <div class="table-responsive">
-        <table class="table table-sm table-hover">
-          <thead>
-            <tr>
-              <th>Amortiguador</th>
-              <th>Prioridad</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% if tasks and tasks|length > 0 %}
-              {% for info in tasks %}
-                {% if info.tarea %}
-                  {% with tarea=info.tarea %}
-                  <tr>
-                    <td>{{ tarea.amortiguador.nroSerieamortiguador }}</td>
-                    <td>{{ tarea.prioridad }}</td>
-                    <td>{{ tarea.estado }}</td>
-                    <td>
-                      <a href="/detalle_tarea/{{ tarea.id }}" class="btn btn-sm btn-outline-primary">Ver</a>
-                    </td>
-                  </tr>
-                  {% endwith %}
-                {% else %}
-                  <tr>
-                    <td>{{ info.amortiguador.nroSerieamortiguador }}</td>
-                    <td>{{ info.prioridad }}</td>
-                    <td>{{ info.estado }}</td>
-                    <td><a href="/detalle_tarea/{{ info.id }}" class="btn btn-sm btn-info">Ver</a></td>
-                  </tr>
-                {% endif %}
-              {% endfor %}
-            {% else %}
-              <tr>
-                <td colspan="4"><div class="alert alert-info mb-0">No se encontraron tareas para los filtros seleccionados.</div></td>
-              </tr>
+  <!-- Contenedor de las tarjetas para JS -->
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4" id="tareasContainer">
+    {% for tarea in tareas %}
+    
+    <!-- Aquí definimos la metadata para que JS pueda ordenar -->
+    <div class="col tarea-item" 
+         data-id="{{ tarea.id }}"
+         data-fecha="{% if tarea.fecha_ultimo_cambio %}{{ tarea.fecha_ultimo_cambio|date:'YmdHis' }}{% else %}0{% endif %}"
+         >
+         
+      <article class="card tarea-card {% if tarea.devuelta %}border-danger shadow-sm{% endif %}">
+        
+        <!-- CABECERA -->
+        <div class="card-header d-flex justify-content-between align-items-start gap-2 {% if tarea.devuelta %}bg-danger-subtle border-danger{% endif %}">
+          <div>
+            <div class="fw-bold fs-5 {% if tarea.devuelta %}text-danger{% endif %} mb-1">
+              Tarea #{{ tarea.id }}
+            </div>
+            
+            <small class="text-muted d-flex align-items-center gap-2">
+              <span class="text-dark fw-medium">{{ tarea.amortiguador.nroSerieamortiguador }}</span>
+              <span>&bull;</span>
+              <span>Ped #{{ tarea.pedido.id }}</span>
+            </small>
+          </div>
+          
+          <div class="text-end">
+            <!-- Etiqueta de Tarea Devuelta -->
+            {% if tarea.devuelta %}
+              <span class="badge bg-danger mb-2 d-block pulse-alert">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" class="bi bi-exclamation-triangle-fill me-1" viewBox="0 0 16 16"><path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>
+                CORREGIR
+              </span>
             {% endif %}
-          </tbody>
-        </table>
-      </div>
-    {% endwith %}
+            
+            <span class="state-pill state-pill--{{ tarea.estado|slugify }}">
+              {{ tarea.estado|capfirst }}
+            </span>
+          </div>
+        </div>
 
-    <hr />
+        <!-- CUERPO -->
+        <div class="card-body">
+          {% if tarea.devuelta %}
+            <div class="alert alert-danger py-2 px-3 mb-3 small">
+              <strong>Devuelta:</strong> El Encargado rechazó la sugerencia. Revisa el historial.
+            </div>
+          {% endif %}
+
+          <div class="d-flex justify-content-between align-items-baseline mb-2">
+            <span class="fw-medium text-dark">Tipo: {{ tarea.tipoTarea|default:'A definir'|capfirst }}</span>
+            
+
+          
+          <div class="small text-muted mb-3">
+            Cliente: {{ tarea.pedido.cliente.nombre }} {{ tarea.pedido.cliente.apellido }}
+          </div>
+
+          <!-- Barra de Progreso Visual Operario -->
+          <div class="tarea-progress-container">
+            <div class="tarea-progress-track">
+              <div class="tarea-progress-fill" 
+                   style="
+                      width: {% if tarea.estado|lower == 'pendiente' %}15%
+                             {% elif tarea.estado|lower == 'no revisada' %}40%
+                             {% elif tarea.estado|lower == 'por reparar' %}60%
+                             {% elif tarea.estado|lower == 'en reparacion' or tarea.estado|lower == 'en reparación' %}85%
+                             {% elif tarea.estado|lower == 'terminada' %}100%
+                             {% else %}0%{% endif %};
+                      background-color: {% if tarea.devuelta %}var(--bs-danger)
+                                        {% elif tarea.estado|lower == 'terminada' %}var(--bs-success)
+                                        {% else %}var(--primary){% endif %};
+                   ">
+              </div>
+            </div>
+          </div>
+
+          <!-- Fechas en el mismo renglón -->
+          <div class="d-flex flex-wrap gap-2 mt-auto">
+            <span class="badge text-bg-light border border-secondary-subtle text-secondary">
+              Asig: {{ tarea.fechaAsignacion|date:"d/m/y" }}
+            </span>
+            {% if tarea.fechaLimite %}
+            <span class="badge text-bg-light border border-danger-subtle text-danger fw-bold">
+              Límite: {{ tarea.fechaLimite|date:"d/m/y" }}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- PIE (Botones) -->
+        <div class="card-footer d-flex gap-2 flex-wrap">
+          <a href="{% url 'detalle_tarea' tarea.id %}" class="btn {% if tarea.devuelta %}btn-danger{% else %}btn-primary{% endif %} flex-grow-1">
+            {% if tarea.devuelta %}Corregir tarea{% else %}Gestionar tarea{% endif %}
+          </a>
+          
+        </div>
+      </article>
+    </div>
+    
+    {% empty %}
+    <div class="col-12 w-100">
+      <div class="card section-card">
+        <div class="card-body text-center text-muted py-5">
+          <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" class="bi bi-inbox text-secondary mb-3 opacity-50" viewBox="0 0 16 16"><path d="M4.98 4a.5.5 0 0 0-.39.188L1.54 8H6a.5.5 0 0 1 .5.5 1.5 1.5 0 1 0 3 0A.5.5 0 0 1 10 8h4.46l-3.05-3.812A.5.5 0 0 0 11.02 4H4.98zm-1.17-.437A1.5 1.5 0 0 1 4.98 3h6.04a1.5 1.5 0 0 1 1.17.563l3.7 4.625a.5.5 0 0 1 .106.374l-.39 3.124A1.5 1.5 0 0 1 14.117 13H1.883a1.5 1.5 0 0 1-1.489-1.314l-.39-3.124a.5.5 0 0 1 .106-.374l3.7-4.625zM.125 8.67l.39 3.124a.5.5 0 0 0 .496.438h12.218a.5.5 0 0 0 .495-.438l.39-3.124H10.5a.5.5 0 0 1-.5.5 2.5 2.5 0 0 1-5 0 .5.5 0 0 1-.5-.5H.125z"/></svg>
+          <h5 class="fw-bold text-dark">Bandeja limpia</h5>
+          <p class="mb-0">No tienes tareas asignadas con estos criterios en este momento.</p>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
   </div>
 </div>
 
-{% endblock %}
+<!-- LÓGICA DE ORDENAMIENTO JS -->
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const sortSelect = document.getElementById('sortSelect');
+    const container = document.getElementById('tareasContainer');
+    // Obtenemos todos los elementos que sean tareas
+    const items = Array.from(container.querySelectorAll('.tarea-item'));
 
-{% block extra_js %} {% endblock %}
+    function sortTareas() {
+      const sortBy = sortSelect.value;
+
+      items.sort(function(a, b) {
+        if (sortBy === 'recientes') {
+          // Ordenar por fecha (Mayor a menor)
+          return parseInt(b.dataset.fecha) - parseInt(a.dataset.fecha);
+        } 
+        else if (sortBy === 'antiguas') {
+          // Ordenar por fecha (Menor a mayor)
+          return parseInt(a.dataset.fecha) - parseInt(b.dataset.fecha);
+        }
+
+        else if (sortBy === 'id_desc') {
+          // Ordenar por ID de la tarea
+          return parseInt(b.dataset.id) - parseInt(a.dataset.id);
+        }
+      });
+
+      // Vaciamos el contenedor y reinsertamos los elementos en el nuevo orden
+      items.forEach(item => container.appendChild(item));
+    }
+
+    // Escuchamos el evento de cambio en el selector
+    if(sortSelect) {
+      sortSelect.addEventListener('change', sortTareas);
+      // Ejecutamos una vez al cargar la página para aplicar el orden por defecto
+      sortTareas();
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,511 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+  .panel-card { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); border-radius: 12px; background-color: #fff; }
+  .operator-card { cursor: pointer; transition: all 0.2s ease-in-out; background-color: #ffffff; border-color: #dee2e6; }
+  .operator-card:hover { transform: translateY(-2px); box-shadow: 0 .25rem .5rem rgba(0,0,0,.1); border-color: #adb5bd; }
+  .operator-radio:checked + .operator-card { border-color: #0d6efd !important; background-color: #f0f7ff; box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25); }
+  .modal-header-light { background-color: #f8f9fa !important; border-bottom: 1px solid #dee2e6 !important; color: #212529 !important; }
+  .task-list-item { transition: all 0.15s ease; border-left: 4px solid #0d6efd !important; }
+  .task-list-item:hover { background-color: #f8f9fa; }
+</style>
+
+<div class="container-fluid mt-4 mb-5" style="max-width: 1300px;">
+  <!-- ENCABEZADO -->
+  <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+    <div>
+      <div class="text-uppercase fw-bold text-muted small mb-1" style="letter-spacing: 1px;">Gestión de Taller</div>
+      <h2 class="fw-bold mb-0 text-dark"><i class="bi bi-file-earmark-plus text-primary me-2"></i>Crear Pedido</h2>
+    </div>
+    <a href="{% url 'home' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+  </div>
+
+  <!-- BLOQUE SUPERIOR: BÚSQUEDA + DATOS CLIENTE (IZQ) Y BOTONES DE ACCIÓN (DER) -->
+  <div class="row g-4 align-items-start mb-4">
+    
+    <!-- Columna Izquierda: Buscador DNI y Formulario Desplegable -->
+    <div class="col-lg-8">
+      <div class="card panel-card p-4">
+        <label class="form-label fw-bold text-dark">DNI del Cliente</label>
+        <div class="input-group input-group-lg">
+          <input type="text" id="input-dni" class="form-control" placeholder="Ingrese DNI para buscar..." autocomplete="off" />
+          <button type="button" id="btn-limpiar-dni" class="btn btn-outline-secondary" title="Limpiar campo DNI">
+            <i class="bi bi-x-lg"></i>
+          </button>
+          <button type="button" id="btn-buscar-cliente" class="btn btn-primary px-4 fw-bold">
+            <i class="bi bi-search me-1"></i> Buscar
+          </button>
+        </div>
+
+        <!-- Formulario desplegable del cliente (Oculto hasta apretar Buscar) -->
+        <div id="datos-cliente-desplegable" class="d-none mt-4 pt-3 border-top">
+          <div id="msg-cliente" class="alert py-2 small fw-bold mb-3"></div>
+          
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark">Nombre *</label>
+              <input type="text" id="input-nombre" class="form-control" placeholder="Nombre del cliente" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark">Apellido *</label>
+              <input type="text" id="input-apellido" class="form-control" placeholder="Apellido del cliente" required />
+            </div>
+            <div class="col-md-7">
+              <label class="form-label small fw-bold text-dark">Correo Electrónico</label>
+              <input type="email" id="input-correo" class="form-control" placeholder="cliente@ejemplo.com" />
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small fw-bold text-dark">Teléfono *</label>
+              <input type="text" id="input-telefono" class="form-control" placeholder="Ej: 3415123456" required />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Columna Derecha: Caja de Botones Principales (Oculto hasta buscar DNI) -->
+    <div id="panel-acciones-pedido" class="col-lg-4 d-none">
+      <div class="card panel-card p-4 border border-2">
+        <h6 class="text-uppercase text-muted fw-bold small mb-3 text-center">Acciones del Pedido</h6>
+        <div class="d-grid gap-3">
+          <button type="button" id="btn-confirmar-pedido" class="btn btn-success btn-lg fw-bold py-3 shadow-sm" disabled>
+            <i class="bi bi-check2-all me-1"></i> CONFIRMAR ASIGNACIONES
+          </button>
+          <button type="button" id="btn-borrar-pedido" class="btn btn-outline-danger fw-bold py-2">
+            <i class="bi bi-trash me-1"></i> BORRAR PEDIDO
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BLOQUE INFERIOR: TAREAS DEL PEDIDO EN LISTADO (Oculto hasta buscar DNI) -->
+  <div id="seccion-tareas-pedido" class="d-none">
+    <div class="card panel-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <h4 class="fw-bold mb-0 text-dark">
+          <i class="bi bi-list-check text-primary me-2"></i>Tareas del Pedido
+        </h4>
+        <button type="button" class="btn btn-primary fw-bold px-4 shadow-sm" onclick="abrirModalNuevaTarea()">
+          <i class="bi bi-plus-lg me-1"></i> AGREGAR TAREA
+        </button>
+      </div>
+
+      <!-- Listado dinámico de tareas -->
+      <div id="tareas-listado" class="list-group list-group-flush">
+        <!-- Renderizado por JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PARA CREAR/EDITAR TAREA (Header claro con letras negras) -->
+<div class="modal fade" id="modalTarea" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow bg-white">
+      
+      <div class="modal-header modal-header-light">
+        <h5 class="modal-title text-dark fw-bold mb-0" id="modalTareaTitulo">Agregar Tarea</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4 bg-light">
+        <input type="hidden" id="edit-index" value="-1">
+
+        <!-- 1. Búsqueda de Amortiguador -->
+        <div class="mb-4 bg-white p-3 rounded border shadow-sm">
+          <label class="form-label fw-bold text-dark">Número de Serie Físico</label>
+          <div class="input-group">
+            <input type="text" id="modal-serie" class="form-control" placeholder="Ingrese o escanee el número de serie...">
+            <button type="button" id="btn-verificar-serie" class="btn btn-dark fw-bold px-4">Buscar</button>
+          </div>
+          <div id="modal-msg-serie" class="mt-2 small fw-bold d-none"></div>
+        </div>
+
+        <!-- 2. Formulario Restante (Oculto hasta buscar serie) -->
+        <div id="modal-formulario-tarea" class="d-none">
+          
+          <!-- Datos técnicos (Solo si es nuevo) -->
+          <div id="seccion-amortiguador-nuevo" class="bg-white p-3 rounded border shadow-sm mb-4 d-none">
+            <h6 class="fw-bold text-primary mb-3"><i class="bi bi-gear"></i> Datos de la Pieza Nueva</h6>
+            <div class="row g-3">
+              <div class="col-md-8">
+                <label class="form-label small fw-bold text-dark">Ficha Técnica</label>
+                <select id="modal-ficha" class="form-select form-select-sm">
+                  <option value="">Seleccione un modelo...</option>
+                  {% for ficha in fichas %}
+                  <option value="{{ ficha.id }}">[{{ ficha.nroseriegenerico }}] {{ ficha.nombregenerico }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Operarios (Cards) -->
+          <div class="bg-white p-3 rounded border shadow-sm mb-2">
+            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-people"></i> Asignar Operario</h6>
+            <div class="row g-3" style="max-height: 250px; overflow-y: auto;">
+              {% for operario in operarios %}
+              <div class="col-md-6">
+                <input type="radio" name="modal_operario_radio" id="op_{{ operario.id }}" value="{{ operario.id }}" class="d-none operator-radio" />
+                <label class="card operator-card h-100 border-2" for="op_{{ operario.id }}">
+                  <div class="card-body p-3">
+                    <div class="fw-bold fs-6 text-dark">{{ operario.nombre }} {{ operario.apellido }}</div>
+                    <small class="text-muted d-block mb-2">Legajo: {{ operario.legajo }}</small>
+                    
+                    <span id="badge-op-{{ operario.id }}" class="badge {% if operario.tareas_pendientes > 5 %}bg-warning text-dark{% else %}bg-info text-dark{% endif %} w-100 py-2 badge-operario" data-base-count="{{ operario.tareas_pendientes }}">
+                      <i class="bi bi-inbox"></i> <span id="count-op-{{ operario.id }}">{{ operario.tareas_pendientes }}</span> activas
+                    </span>
+                  </div>
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <div class="modal-footer bg-white">
+        <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" id="btn-guardar-tarea" class="btn btn-primary px-4 fw-bold d-none">Guardar Tarea</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPT DE GESTIÓN EN MEMORIA LOCAL -->
+<script>
+  let tareasMemoria = [];
+  const csrfToken = '{{ csrf_token }}';
+  let myModal;
+
+  document.addEventListener('DOMContentLoaded', function() {
+    myModal = new bootstrap.Modal(document.getElementById('modalTarea'));
+
+    const inputDni = document.getElementById('input-dni');
+
+    // Permitir buscar con Enter en el campo DNI
+    inputDni.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btn-buscar-cliente').click();
+      }
+    });
+
+    // Botón para limpiar rápido el campo DNI y escribir otro sin borrar tareas
+    document.getElementById('btn-limpiar-dni').addEventListener('click', function() {
+      inputDni.value = '';
+      inputDni.removeAttribute('disabled');
+      inputDni.removeAttribute('readonly');
+      inputDni.focus();
+    });
+
+    // --- 1. BÚSQUEDA DE CLIENTE (NO BORRA LAS TAREAS EXISTENTES) ---
+    document.getElementById('btn-buscar-cliente').addEventListener('click', function() {
+      const dni = inputDni.value.trim();
+      if (!dni) return alert("Ingrese un DNI válido.");
+
+      fetch('{% url "crear_pedido_dinamico" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ accion: 'verificar_cliente', dni: dni })
+      })
+      .then(res => res.json())
+      .then(data => {
+        // Asegurar que el input DNI siga siempre editable
+        inputDni.disabled = false;
+        inputDni.readOnly = false;
+
+        // Mostrar paneles si estaban ocultos
+        document.getElementById('datos-cliente-desplegable').classList.remove('d-none');
+        document.getElementById('panel-acciones-pedido').classList.remove('d-none');
+        document.getElementById('seccion-tareas-pedido').classList.remove('d-none');
+
+        const msg = document.getElementById('msg-cliente');
+        
+        if (data.encontrado) {
+          msg.className = "alert alert-success py-2 small fw-bold mb-3";
+          msg.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Cliente encontrado (DNI: ${dni}). Puede modificar sus datos si es necesario.`;
+          document.getElementById('input-nombre').value = data.nombre || '';
+          document.getElementById('input-apellido').value = data.apellido || '';
+          document.getElementById('input-correo').value = data.correo || '';
+          document.getElementById('input-telefono').value = data.telefono || '';
+        } else {
+          msg.className = "alert alert-warning py-2 small fw-bold mb-3";
+          msg.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> Cliente nuevo (DNI: ${dni}). Complete los datos obligatorios (*).`;
+          document.getElementById('input-nombre').value = '';
+          document.getElementById('input-apellido').value = '';
+          document.getElementById('input-correo').value = '';
+          document.getElementById('input-telefono').value = '';
+        }
+
+        // Volvemos a renderizar las tareas que ya estaban en memoria sin perderlas
+        renderListadoTareas();
+      })
+      .catch(err => console.error("Error al buscar cliente:", err));
+    });
+
+    // --- 2. VERIFICAR AMORTIGUADOR EN EL MODAL ---
+    document.getElementById('btn-verificar-serie').addEventListener('click', async function() {
+      const serie = document.getElementById('modal-serie').value.trim().toUpperCase();
+      if (!serie) return alert("Ingrese el número de serie.");
+
+      const editIndex = parseInt(document.getElementById('edit-index').value);
+      const duplicado = tareasMemoria.findIndex(t => t.nroSerie.toUpperCase() === serie);
+      
+      if (duplicado !== -1 && duplicado !== editIndex) {
+        const msg = document.getElementById('modal-msg-serie');
+        msg.className = "mt-2 small fw-bold text-danger";
+        msg.innerHTML = '<i class="bi bi-x-circle-fill"></i> Esta serie ya está agregada en el listado del pedido.';
+        msg.classList.remove('d-none');
+        return;
+      }
+
+      const res = await fetch('{% url "crear_pedido_dinamico" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ accion: 'verificar_amortiguador', serie: serie })
+      });
+      const data = await res.json();
+
+      const msg = document.getElementById('modal-msg-serie');
+      msg.classList.remove('d-none');
+      const formTarea = document.getElementById('modal-formulario-tarea');
+      const secNuevo = document.getElementById('seccion-amortiguador-nuevo');
+      
+      formTarea.classList.remove('d-none');
+      document.getElementById('btn-guardar-tarea').classList.remove('d-none');
+
+      if (data.encontrado) {
+        msg.className = "mt-2 small fw-bold text-success";
+        msg.innerHTML = `<i class="bi bi-check-circle-fill"></i> Amortiguador registrado. Modelo: ${data.ficha_nombre} [${data.ficha_nroserie}]`;
+        secNuevo.classList.add('d-none');
+        document.getElementById('modal-ficha').value = data.ficha_id;
+        document.getElementById('modal-ficha').dataset.nombreModelo = `${data.ficha_nombre} [${data.ficha_nroserie}]`;
+      } else {
+        msg.className = "mt-2 small fw-bold text-info";
+        msg.innerHTML = `<i class="bi bi-info-circle-fill"></i> Pieza nueva. Seleccione su ficha técnica.`;
+        secNuevo.classList.remove('d-none');
+        document.getElementById('modal-ficha').value = '';
+        document.getElementById('modal-ficha').dataset.nombreModelo = '';
+      }
+    });
+
+    // --- 3. GUARDAR TAREA EN MEMORIA ---
+    document.getElementById('btn-guardar-tarea').addEventListener('click', function() {
+      const serie = document.getElementById('modal-serie').value.trim().toUpperCase();
+      const opRadio = document.querySelector('input[name="modal_operario_radio"]:checked');
+      const secNuevo = document.getElementById('seccion-amortiguador-nuevo');
+      const selectFicha = document.getElementById('modal-ficha');
+      
+      if (!opRadio) return alert("Seleccione un operario.");
+      if (!secNuevo.classList.contains('d-none') && !selectFicha.value) {
+        return alert("Seleccione la ficha técnica de la pieza nueva.");
+      }
+
+      const operarioNombre = opRadio.nextElementSibling.querySelector('.fs-6').innerText;
+      const esNuevo = !secNuevo.classList.contains('d-none');
+      const modeloTexto = esNuevo 
+        ? selectFicha.options[selectFicha.selectedIndex].text 
+        : selectFicha.dataset.nombreModelo;
+
+      const tarea = {
+        nroSerie: serie,
+        operarioId: opRadio.value,
+        operarioNombre: operarioNombre,
+        fichaId: selectFicha.value,
+        modeloTexto: modeloTexto,
+        esNuevo: esNuevo
+      };
+
+      const editIndex = parseInt(document.getElementById('edit-index').value);
+      if (editIndex > -1) {
+        tareasMemoria[editIndex] = tarea;
+      } else {
+        tareasMemoria.push(tarea);
+      }
+
+      myModal.hide();
+      renderListadoTareas();
+    });
+
+    // --- 4. BORRAR PEDIDO (LIMPIAR TODO) ---
+    document.getElementById('btn-borrar-pedido').addEventListener('click', function() {
+      if (!confirm("¿Está seguro de borrar todo el pedido actual? Se perderán los datos y las tareas cargadas.")) return;
+
+      tareasMemoria = [];
+      inputDni.value = '';
+      document.getElementById('input-nombre').value = '';
+      document.getElementById('input-apellido').value = '';
+      document.getElementById('input-correo').value = '';
+      document.getElementById('input-telefono').value = '';
+
+      document.getElementById('datos-cliente-desplegable').classList.add('d-none');
+      document.getElementById('panel-acciones-pedido').classList.add('d-none');
+      document.getElementById('seccion-tareas-pedido').classList.add('d-none');
+      actualizarContadoresOperarios();
+    });
+
+    // --- 5. CONFIRMAR ASIGNACIONES (ENVÍO FINAL AL BACKEND) ---
+    document.getElementById('btn-confirmar-pedido').addEventListener('click', function() {
+      const dni = inputDni.value.trim();
+      const nombre = document.getElementById('input-nombre').value.trim();
+      const apellido = document.getElementById('input-apellido').value.trim();
+      const telefono = document.getElementById('input-telefono').value.trim();
+
+      if (!dni || !nombre || !apellido || !telefono) {
+        return alert("Complete los datos obligatorios del cliente (DNI, Nombre, Apellido y Teléfono) antes de confirmar.");
+      }
+
+      this.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Guardando...';
+      this.disabled = true;
+
+      const payload = {
+        accion: 'guardar_pedido',
+        dni: dni,
+        nombre_cliente: nombre,
+        apellido_cliente: apellido,
+        correo_cliente: document.getElementById('input-correo').value.trim(),
+        telefono_cliente: telefono,
+        tareas: tareasMemoria
+      };
+
+      fetch('{% url "crear_pedido_dinamico" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify(payload)
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.status === 'success') {
+          window.location.href = data.redirect_url;
+        } else {
+          alert('Error: ' + data.message);
+          this.innerHTML = '<i class="bi bi-check2-all me-1"></i> CONFIRMAR ASIGNACIONES';
+          this.disabled = false;
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        alert('Error de conexión.');
+        this.innerHTML = '<i class="bi bi-check2-all me-1"></i> CONFIRMAR ASIGNACIONES';
+        this.disabled = false;
+      });
+    });
+  });
+
+  // --- FUNCIONES GLOBALES ---
+  function actualizarContadoresOperarios() {
+    document.querySelectorAll('.badge-operario').forEach(badge => {
+      let baseCount = parseInt(badge.getAttribute('data-base-count'));
+      let opId = badge.id.replace('badge-op-', '');
+      let countSpan = document.getElementById('count-op-' + opId);
+      
+      let tareasEnMemoria = tareasMemoria.filter(t => t.operarioId === opId).length;
+      let total = baseCount + tareasEnMemoria;
+      countSpan.innerText = total;
+      
+      if (total > 5) {
+        badge.classList.remove('bg-info');
+        badge.classList.add('bg-warning');
+      } else {
+        badge.classList.remove('bg-warning');
+        badge.classList.add('bg-info');
+      }
+    });
+  }
+
+  function abrirModalNuevaTarea() {
+    document.getElementById('modalTareaTitulo').innerText = "Agregar Nueva Tarea";
+    document.getElementById('edit-index').value = "-1";
+    document.getElementById('modal-serie').value = '';
+    document.getElementById('modal-serie').disabled = false;
+    document.getElementById('btn-verificar-serie').classList.remove('d-none');
+    
+    document.getElementById('modal-formulario-tarea').classList.add('d-none');
+    document.getElementById('btn-guardar-tarea').classList.add('d-none');
+    document.getElementById('modal-msg-serie').classList.add('d-none');
+    
+    document.querySelectorAll('input[name="modal_operario_radio"]').forEach(r => r.checked = false);
+    myModal.show();
+  }
+
+  function renderListadoTareas() {
+    const listado = document.getElementById('tareas-listado');
+    const btnConfirmar = document.getElementById('btn-confirmar-pedido');
+    
+    listado.innerHTML = '';
+    
+    if (tareasMemoria.length === 0) {
+      listado.innerHTML = `
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+          <h6 class="fw-bold mb-1">No hay tareas agregadas al pedido</h6>
+          <p class="small mb-0">Presione <strong>"AGREGAR TAREA"</strong> para cargar amortiguadores y asignar operarios.</p>
+        </div>`;
+      btnConfirmar.disabled = true;
+      actualizarContadoresOperarios();
+      return;
+    }
+
+    btnConfirmar.disabled = false;
+
+    tareasMemoria.forEach((tarea, index) => {
+      listado.innerHTML += `
+        <div class="list-group-item task-list-item py-3 px-3 mb-2 border rounded shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-dark">#${index + 1}</span>
+              <span class="fw-bold fs-5 text-dark">Serie: ${tarea.nroSerie}</span>
+              ${tarea.esNuevo ? '<span class="badge bg-info text-dark">PIEZA NUEVA</span>' : ''}
+            </div>
+            <div class="small text-muted">
+              <span class="me-3"><i class="bi bi-gear me-1"></i><strong>Modelo:</strong> ${tarea.modeloTexto || 'Registrado'}</span>
+              <span><i class="bi bi-person-fill-gear me-1 text-primary"></i><strong>Operario:</strong> ${tarea.operarioNombre}</span>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-warning btn-sm fw-bold px-3" onclick="editarTarea(${index})">
+              <i class="bi bi-pencil me-1"></i> Editar
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm fw-bold px-3" onclick="eliminarTarea(${index})">
+              <i class="bi bi-trash me-1"></i> Eliminar
+            </button>
+          </div>
+        </div>
+      `;
+    });
+    
+    actualizarContadoresOperarios();
+  }
+
+  function eliminarTarea(index) {
+    tareasMemoria.splice(index, 1);
+    renderListadoTareas();
+  }
+
+  function editarTarea(index) {
+    const tarea = tareasMemoria[index];
+    document.getElementById('modalTareaTitulo').innerText = "Editar Tarea";
+    document.getElementById('edit-index').value = index;
+    
+    document.getElementById('modal-serie').value = tarea.nroSerie;
+    document.getElementById('modal-serie').disabled = true; 
+    document.getElementById('btn-verificar-serie').click();
+    
+    setTimeout(() => {
+      const radio = document.getElementById(`op_${tarea.operarioId}`);
+      if(radio) radio.checked = true;
+      if(tarea.esNuevo) {
+        document.getElementById('modal-ficha').value = tarea.fichaId;
+      }
+    }, 400);
+    
+    myModal.show();
+  }
+</script>
+
+{% endblock %}
