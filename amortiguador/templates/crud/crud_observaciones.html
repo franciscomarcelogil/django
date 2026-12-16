@@ -1,0 +1,85 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Gestión de Observaciones Técnicas{% endblock %}
+{% block crud_btn_nuevo %}Nueva Observación{% endblock %}
+{% block crud_placeholder %}Buscar por serie amortiguador, sugerencia o detalle...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_observaciones' %}{% endblock %}
+{% block modal_size %}modal-lg{% endblock %}
+{% block modal_edit_size %}modal-lg{% endblock %}
+{% block modal_crear_titulo %}Nueva Observación Técnica{% endblock %}
+{% block modal_editar_titulo %}Editar Observación Técnica{% endblock %}
+{% block modal_crear_action %}{% url 'crear_observacion' %}{% endblock %}
+
+{% block crud_thead %}
+<th>Fecha</th>
+<th>Amortiguador / Tarea</th>
+<th>Sugerencia Técnica</th>
+<th>Diagrama (Ini / Fin)</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td>{{ item.fecha|date:'d/m/Y H:i' }}</td>
+  <td class="fw-bold">{{ item.amortiguador.nroSerieamortiguador }} {% if item.tarea %}<small class="text-muted">(Tarea #{{ item.tarea.id }})</small>{% endif %}</td>
+  <td>{{ item.sugerencia_tecnica }}</td>
+  <td>{{ item.valor_diagrama|default:'-' }} / {{ item.valor_diagrama_final|default:'-' }}</td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Observación #{{ item.id }}"
+        data-detalle="Amortiguador: {{ item.amortiguador.nroSerieamortiguador }}||Tarea: {% if item.tarea %}#{{ item.tarea.id }}{% else %}-{% endif %}||Fecha: {{ item.fecha|date:'d/m/Y H:i' }}||Sugerencia Técnica: {{ item.sugerencia_tecnica }}||Valor Diagrama Inicial: {{ item.valor_diagrama|default:'-' }}||Valor Diagrama Final: {{ item.valor_diagrama_final|default:'-' }}||Detalle Operario: {{ item.detalle_operario|default:'-' }}||Detalle Autogenerado: {{ item.detalle_autogenerado|default:'-' }}||Comentario Final: {{ item.comentariofinal|default:'-' }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_observacion' item.id %}"
+        data-f-amortiguador="{{ item.amortiguador.id }}"
+        data-f-tarea="{{ item.tarea.id|default:'' }}"
+        data-f-fecha="{{ item.fecha|date:'Y-m-d\TH:i' }}"
+        data-f-sugerencia_tecnica="{{ item.sugerencia_tecnica }}"
+        data-f-valor_diagrama="{{ item.valor_diagrama|stringformat:'.2f'|default:'' }}"
+        data-f-valor_diagrama_final="{{ item.valor_diagrama_final|stringformat:'.2f'|default:'' }}"
+        data-f-detalle_operario="{{ item.detalle_operario }}"
+        data-f-detalle_autogenerado="{{ item.detalle_autogenerado }}"
+        data-f-comentariofinal="{{ item.comentariofinal }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_observacion' item.id %}"
+        data-label="Observación #{{ item.id }} ({{ item.amortiguador.nroSerieamortiguador }})">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="row g-3">
+  <div class="col-md-6"><label class="form-label fw-bold">Amortiguador *</label><select name="amortiguador" class="form-select" required>{% for a in amortiguadores %}<option value="{{ a.id }}">{{ a.nroSerieamortiguador }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Tarea (opcional)</label><select name="tarea" class="form-select"><option value="">-- Ninguna --</option>{% for t in tareas %}<option value="{{ t.id }}">Tarea #{{ t.id }} - {{ t.amortiguador.nroSerieamortiguador }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Sugerencia Técnica</label><input type="text" name="sugerencia_tecnica" class="form-control" value="Sin definir"></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Fecha</label><input type="datetime-local" name="fecha" class="form-control"></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Valor Diagrama Inicial</label><input type="number" step="0.01" name="valor_diagrama" class="form-control"></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Valor Diagrama Final</label><input type="number" step="0.01" name="valor_diagrama_final" class="form-control"></div>
+  <div class="col-12"><label class="form-label fw-bold">Detalle Operario</label><textarea name="detalle_operario" rows="2" class="form-control"></textarea></div>
+  <div class="col-12"><label class="form-label fw-bold">Detalle Autogenerado</label><textarea name="detalle_autogenerado" rows="2" class="form-control"></textarea></div>
+  <div class="col-12"><label class="form-label fw-bold">Comentario Final</label><textarea name="comentariofinal" rows="2" class="form-control"></textarea></div>
+</div>
+{% endblock %}
+
+{% block form_campos_editar %}
+<div class="row g-3">
+  <div class="col-md-6"><label class="form-label fw-bold">Amortiguador *</label><select name="amortiguador" class="form-select" required>{% for a in amortiguadores %}<option value="{{ a.id }}">{{ a.nroSerieamortiguador }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Tarea (opcional)</label><select name="tarea" class="form-select"><option value="">-- Ninguna --</option>{% for t in tareas %}<option value="{{ t.id }}">Tarea #{{ t.id }} - {{ t.amortiguador.nroSerieamortiguador }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Sugerencia Técnica</label><input type="text" name="sugerencia_tecnica" class="form-control"></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Fecha</label><input type="datetime-local" name="fecha" class="form-control"></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Valor Diagrama Inicial</label><input type="number" step="0.01" name="valor_diagrama" class="form-control"></div>
+  <div class="col-md-6"><label class="form-label fw-bold">Valor Diagrama Final</label><input type="number" step="0.01" name="valor_diagrama_final" class="form-control"></div>
+  <div class="col-12"><label class="form-label fw-bold">Detalle Operario</label><textarea name="detalle_operario" rows="2" class="form-control"></textarea></div>
+  <div class="col-12"><label class="form-label fw-bold">Detalle Autogenerado</label><textarea name="detalle_autogenerado" rows="2" class="form-control"></textarea></div>
+  <div class="col-12"><label class="form-label fw-bold">Comentario Final</label><textarea name="comentariofinal" rows="2" class="form-control"></textarea></div>
+</div>
+{% endblock %}

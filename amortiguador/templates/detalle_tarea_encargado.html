@@ -5,6 +5,11 @@
   .modal-header { background-color: #ffffff !important; border-bottom: 1px solid #dee2e6 !important; }
   .modal-title { color: #212529 !important; font-weight: 700 !important; }
   .btn-close { filter: none !important; }
+  .state-pill--cancelada {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+  }
 </style>
 
 <div class="container dashboard-shell mt-4 mb-5">
@@ -35,53 +40,28 @@
           </div>
 
           <ul class="list-group list-group-flush mb-4 border-top border-bottom">
-            <li class="list-group-item bg-transparent px-0 py-3 d-flex justify-content-between align-items-center px-4">
+            <li class="list-group-item bg-transparent px-4 py-3 d-flex justify-content-between align-items-center">
               <span class="text-muted small fw-bold text-uppercase">Operario Técnico</span>
               <span class="fw-medium text-dark">{{ tarea.operario.nombre }} {{ tarea.operario.apellido }}</span>
             </li>
             
-            
-            {% if tarea.pedido.estado == 'presupuestado' or tarea.pedido.estado == 'terminado' %}
-            <li class="list-group-item bg-transparent px-4 py-3 ">
-              <div class="text-muted small fw-bold text-uppercase mb-2">Decisión del Cliente</div>
-              <form method="post" action="{% url 'detalle_pedido' tarea.pedido.id %}" class="input-group input-group-sm shadow-sm">
-                {% csrf_token %}
-                <input type="hidden" name="accion" value="cambiar_tipo_comercial">
-                <input type="hidden" name="tarea_id" value="{{ tarea.id }}">
-                <select name="nuevo_tipo" class="form-select border-primary text-primary fw-bold" style="background-color: #f8fbff;">
-                  <option value="reparacion" {% if tarea.tipoTarea == 'reparacion' %}selected{% endif %}>🛠 Reparación</option>
-                  <option value="control" {% if tarea.tipoTarea == 'control' %}selected{% endif %}>🔍 Solo Control</option>
-                </select>
-                <button class="btn btn-primary fw-bold px-3" type="submit">Aplicar</button>
-              </form>
-            </li>
-            {% else %}
-            <li class="list-group-item bg-transparent px-0 py-3 d-flex justify-content-between align-items-center">
-              <span class="text-muted small fw-bold text-uppercase">Tipo de Trabajo</span>
+            <li class="list-group-item bg-transparent px-4 py-3 d-flex justify-content-between align-items-center">
+              <span class="text-muted small fw-bold text-uppercase">Tipo Autorizado</span>
               <span class="fw-bold text-primary">{{ tarea.tipoTarea|default:'A definir'|capfirst }}</span>
             </li>
-            {% endif %}
           </ul>
 
           <div class="mt-auto d-flex flex-column gap-2">
-            <!-- BOTONERA DE DECISIÓN VINCULADA A LA MEMORIA JS -->
-            {% if tarea.estado == 'no revisada' %}
-            <!-- Contenedor 1: Botones de Acción (Oculto si ya hay decisión) -->
+            {% if tarea.estado == 'no revisada' and tarea.pedido.estado == 'revisado' %}
             <div id="acciones-tarea-{{ tarea.id }}" class="d-flex flex-wrap gap-2 w-100 mb-2">
               <button type="button" class="btn btn-outline-danger fw-bold flex-grow-1 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalRechazarTarea">
                 <i class="bi bi-x-lg me-1"></i> Rechazar
               </button>
-              {% if tarea.tipoTarea != 'control' %}
-              <button type="button" class="btn btn-outline-info fw-bold flex-grow-1 shadow-sm text-dark" onclick="registrarDecisionYVolver({{ tarea.id }}, {{ tarea.pedido.id }}, 'control')">
-                <i class="bi bi-arrow-repeat me-1"></i> A Control
-              </button>
-              {% endif %}
               <button type="button" class="btn btn-success fw-bold flex-grow-1 shadow-sm" onclick="registrarDecisionYVolver({{ tarea.id }}, {{ tarea.pedido.id }}, 'aprobar')">
                 <i class="bi bi-check-lg me-1"></i> Aprobar Sugerencia
               </button>
             </div>
 
-            <!-- Contenedor 2: Memoria Visual (Oculto si NO hay decisión) -->
             <div id="memoria-tarea-{{ tarea.id }}" class="d-none w-100 mb-2">
               <div class="d-flex justify-content-between align-items-center bg-white border p-2 rounded shadow-sm">
                 <span id="badge-memory-{{ tarea.id }}" class="small fw-bold px-2 py-1 rounded"></span>
@@ -104,8 +84,11 @@
 
     <div class="col-lg-8">
       <div class="card shadow-sm border-0 mb-4" style="border-radius: 12px; overflow: hidden;">
-        <div class="card-header bg-transparent border-bottom pt-3 pb-3 px-4">
+        <div class="card-header bg-transparent border-bottom pt-3 pb-3 px-4 d-flex justify-content-between align-items-center">
           <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-clipboard2-pulse text-primary me-2"></i>Diagnóstico del Operario</h5>
+          {% if observacion %}
+            <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>{{ observacion.fecha|date:"d/m/Y H:i" }}</span>
+          {% endif %}
         </div>
         <div class="card-body p-4">
           {% if observacion %}
@@ -116,23 +99,65 @@
                   <div class="fs-5 fw-bold text-primary">{{ observacion.sugerencia_tecnica|default:'-'|capfirst }}</div>
                 </div>
                 <div class="mb-3">
-                  <div class="text-uppercase fw-bold text-secondary mb-1" style="font-size: 0.75rem;">Valor del Diagrama</div>
-                  <div class="fs-5 fw-bold text-dark">{{ observacion.valor_diagrama|default:'-' }}</div>
-                </div>
-                <div>
-                  <div class="text-uppercase fw-bold text-secondary mb-2" style="font-size: 0.75rem;">Comentarios / Notas Técnicas</div>
-                  <div class="p-3 bg-light rounded text-muted fst-italic border">
-                    {{ observacion.detalle_operario|default:'Sin comentarios adicionales.'|linebreaksbr }}
+                  <div class="text-uppercase fw-bold text-secondary mb-1" style="font-size: 0.75rem;">Valor del Diagrama (Inicial)</div>
+                  <div class="fs-5 fw-bold text-dark">
+                    {{ observacion.valor_diagrama|default:'-' }} N
+                    <span class="text-muted fw-normal small d-block">
+                      Rango ficha: {{ tarea.amortiguador.fichaamortiguador.valor_minimo }} N - {{ tarea.amortiguador.fichaamortiguador.valor_maximo }} N
+                    </span>
                   </div>
                 </div>
-              </div>
-              <div class="col-md-6 ps-md-4">
-                <div class="text-uppercase fw-bold text-secondary mb-2" style="font-size: 0.75rem;"><i class="bi bi-robot me-1"></i>Registro del Sistema</div>
-                <div class="bg-light text-light border rounded p-3 font-monospace small" style="white-space: pre-wrap; opacity: 0.9;">{{ observacion.detalle_autogenerado }}
-                  
-<span class="text-info d-block mt-3">--
-Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
+                {% if observacion.valor_diagrama_final %}
+                <div class="mb-3">
+                  <div class="text-uppercase fw-bold text-success mb-1" style="font-size: 0.75rem;">Valor del Diagrama (Final)</div>
+                  <div class="fs-5 fw-bold text-success">{{ observacion.valor_diagrama_final }} N</div>
                 </div>
+                {% endif %}
+                {% if not historial_revisiones and observacion.detalle_operario %}
+                <div>
+                  <div class="text-uppercase fw-bold text-secondary mb-2" style="font-size: 0.75rem;">Comentarios / Notas Técnicas</div>
+                  <div class="p-3 bg-light rounded text-dark fst-italic border">
+                    {{ observacion.detalle_operario|linebreaksbr }}
+                  </div>
+                </div>
+                {% endif %}
+              </div>
+
+              <!-- HISTORIAL CRONOLÓGICO DE COMENTARIOS Y AUDITORÍA -->
+              <div class="col-md-6 ps-md-4">
+                <div class="text-uppercase fw-bold text-secondary mb-2" style="font-size: 0.75rem;">
+                  <i class="bi bi-chat-left-dots me-1"></i>Comentarios y Revisión de la Tarea
+                </div>
+                {% if historial_revisiones %}
+                  <div class="d-flex flex-column gap-2" style="max-height: 300px; overflow-y: auto;">
+                    {% for rev in historial_revisiones %}
+                    <div class="bg-light border {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}border-danger border-opacity-50{% elif rev.accion == 'diagnostico' %}border-primary border-opacity-50{% endif %} rounded p-3 small">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="badge {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}bg-danger{% elif rev.accion == 'diagnostico' %}bg-primary{% elif rev.accion == 'a_control' %}bg-info text-dark{% else %}bg-success{% endif %}">
+                          {{ rev.get_accion_display }}
+                        </span>
+                        <span class="text-muted" style="font-size: 0.72rem;">{{ rev.fecha|date:"d/m/Y H:i" }}</span>
+                      </div>
+                      <div class="fw-semibold text-dark mb-1">
+                        <i class="bi bi-person-check me-1 text-secondary"></i>
+                        {% if rev.usuario.nombre %}
+                          {{ rev.usuario.nombre }} {{ rev.usuario.apellido }}
+                        {% else %}
+                          {{ rev.usuario.get_full_name|default:rev.usuario.username }}
+                        {% endif %}
+                      </div>
+                      {% if rev.motivo %}
+                        <div class="text-muted mt-1">{{ rev.motivo }}</div>
+                      {% endif %}
+                    </div>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <div class="bg-light border border-dashed rounded p-4 text-center text-muted small">
+                    <i class="bi bi-journal-check fs-4 d-block mb-1"></i>
+                    Sin comentarios ni registros de auditoría previos para esta tarea.
+                  </div>
+                {% endif %}
               </div>
             </div>
           {% else %}
@@ -149,10 +174,12 @@ Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
         <div class="card-header bg-transparent border-bottom pt-3 pb-3 px-4 d-flex justify-content-between align-items-center">
           <div>
             <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-box-seam text-success me-2"></i>Materiales</h5>
-            {% if tarea.tipoTarea == 'control' %}
+            {% if tarea.estado == 'cancelada' %}
+              <small class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i>No utilizados ni cobrados (Tarea cancelada por rechazo de presupuesto)</small>
+            {% elif tarea.tipoTarea == 'control' %}
               <small class="text-danger fw-bold"><i class="bi bi-exclamation-triangle me-1"></i>Ignorados contablemente (Pieza marcada como Solo Control)</small>
             {% else %}
-              <small class="text-muted">Lista inmodificable generada por el operario.</small>
+              <small class="text-muted">Lista generada por el operario y respaldada por consumo real.</small>
             {% endif %}
           </div>
         </div>
@@ -164,7 +191,7 @@ Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
                   <th class="p-3 text-uppercase text-muted" style="font-size:0.75rem;">Material</th>
                   <th class="p-3 text-uppercase text-muted text-center" style="font-size:0.75rem;">Sugerido</th>
                   
-                  {% if tarea.pedido.estado == 'terminado' or tarea.pedido.estado == 'retirado' or tarea.pedido.estado == 'notificado' %}
+                  {% if tarea.pedido.estado == 'terminado' or tarea.pedido.estado == 'retirado' or tarea.pedido.estado == 'notificado' or tarea.estado == 'cancelada' %}
                     <th class="p-3 text-uppercase text-muted text-center" style="font-size:0.75rem;">Usado Real</th>
                   {% endif %}
                   
@@ -174,19 +201,21 @@ Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
               </thead>
               <tbody>
                 {% for mat in tarea.materialtarea_set.all %}
-                <tr {% if tarea.tipoTarea == 'control' %}style="opacity: 0.5; background-color: #f8f9fa;"{% endif %}>
+                <tr {% if tarea.tipoTarea == 'control' or tarea.estado == 'cancelada' %}style="opacity: 0.6; background-color: #f8f9fa;"{% endif %}>
                   <td class="p-3 fw-medium">{{ mat.material.tipo }}</td>
                   <td class="p-3 text-center">
-                    <span class="badge {% if tarea.tipoTarea == 'control' %}bg-secondary{% else %}bg-primary{% endif %} fs-6">{{ mat.stockrecomendado }}</span>
+                    <span class="badge {% if tarea.tipoTarea == 'control' or tarea.estado == 'cancelada' %}bg-secondary{% else %}bg-primary{% endif %} fs-6">{{ mat.stockrecomendado }}</span>
                   </td>
                   
-                  {% if tarea.pedido.estado == 'terminado' or tarea.pedido.estado == 'retirado' or tarea.pedido.estado == 'notificado' %}
-                    <td class="p-3 text-center fw-bold text-success">{{ mat.stockusado|default:'-' }}</td>
+                  {% if tarea.pedido.estado == 'terminado' or tarea.pedido.estado == 'retirado' or tarea.pedido.estado == 'notificado' or tarea.estado == 'cancelada' %}
+                    <td class="p-3 text-center fw-bold {% if tarea.estado == 'cancelada' %}text-danger{% else %}text-success{% endif %}">
+                      {% if mat.stockusado is not None %}{{ mat.stockusado }}{% else %}-{% endif %}
+                    </td>
                   {% endif %}
 
                   <td class="p-3 text-end text-muted">${{ mat.material.precio_venta|floatformat:2 }}</td>
-                  <td class="p-3 text-end fw-bold {% if tarea.tipoTarea == 'control' %}text-muted text-decoration-line-through{% else %}text-dark{% endif %}">
-                    Calculado en Presupuesto
+                  <td class="p-3 text-end fw-bold {% if tarea.tipoTarea == 'control' or tarea.estado == 'cancelada' %}text-muted text-decoration-line-through{% else %}text-dark{% endif %}">
+                    {% if tarea.estado == 'cancelada' %}No cobrado ($0.00){% else %}Calculado en Presupuesto{% endif %}
                   </td>
                 </tr>
                 {% endfor %}
@@ -227,16 +256,13 @@ Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
 </div>
 
 <script>
-  // Variables globales del contexto Django
   const tareaIdActual = {{ tarea.id }};
   const pedidoIdActual = {{ tarea.pedido.id }};
   const memoriaKey = 'revision_pedido_' + pedidoIdActual;
 
   document.addEventListener('DOMContentLoaded', function() {
-      // Leemos de la memoria compartida del navegador
       let decisionesGlobales = JSON.parse(sessionStorage.getItem(memoriaKey)) || {};
       
-      // Si la tarea actual ya fue evaluada, ajustamos la interfaz
       if (decisionesGlobales[tareaIdActual]) {
           const data = decisionesGlobales[tareaIdActual];
           const actionsDiv = document.getElementById(`acciones-tarea-${tareaIdActual}`);
@@ -250,9 +276,6 @@ Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
               if (data.decision === 'aprobar') {
                   badge.className = 'small fw-bold px-2 py-1 rounded bg-success-subtle text-success border border-success-subtle';
                   badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Aprobada en Memoria';
-              } else if (data.decision === 'control') {
-                  badge.className = 'small fw-bold px-2 py-1 rounded bg-info-subtle text-info-emphasis border border-info-subtle';
-                  badge.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Cambio a Control en Memoria';
               } else if (data.decision === 'rechazar') {
                   badge.className = 'small fw-bold px-2 py-1 rounded bg-danger-subtle text-danger border border-danger-subtle';
                   badge.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Rechazada en Memoria';
@@ -263,12 +286,8 @@ Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
 
   function registrarDecisionYVolver(tareaId, pedidoId, decision, motivo = '') {
       let decisiones = JSON.parse(sessionStorage.getItem(memoriaKey)) || {};
-      
-      // Guardar la nueva decisión
       decisiones[tareaId] = { decision: decision, motivo: motivo };
       sessionStorage.setItem(memoriaKey, JSON.stringify(decisiones));
-      
-      // Redirigir de vuelta a la vista general del pedido
       window.location.href = "{% url 'detalle_pedido' tarea.pedido.id %}"; 
   }
 
@@ -283,7 +302,6 @@ Registrado el: {{ observacion.fecha|date:"d/m/Y H:i" }}</span>
   }
 
   function editarDecisionEnDetalle(tareaId, pedidoId) {
-      // Elimina la decisión de la memoria y restaura la botonera
       let decisiones = JSON.parse(sessionStorage.getItem(memoriaKey)) || {};
       delete decisiones[tareaId];
       sessionStorage.setItem(memoriaKey, JSON.stringify(decisiones));

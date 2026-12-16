@@ -1,0 +1,94 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Gestión de Compras{% endblock %}
+{% block crud_btn_nuevo %}Registrar Compra{% endblock %}
+{% block crud_placeholder %}Buscar por material o proveedor...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_compras' %}{% endblock %}
+{% block modal_crear_titulo %}Registrar Compra{% endblock %}
+{% block modal_editar_titulo %}Editar Compra{% endblock %}
+{% block modal_crear_action %}{% url 'crear_compra' %}{% endblock %}
+
+{% block crud_thead %}
+<th>Fecha</th>
+<th>Material</th>
+<th>Proveedor</th>
+<th>Cantidad</th>
+<th>Costo Unitario</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td>{{ item.fecha_compra|date:'d/m/Y H:i' }}</td>
+  <td class="fw-bold">{{ item.material.nombre }}</td>
+  <td>{{ item.proveedor.nombre }} {{ item.proveedor.apellido }}</td>
+  <td>{{ item.cantidad }} {{ item.material.unidad }}</td>
+  <td>${{ item.costo_unitario }}</td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Compra #{{ item.id }}"
+        data-detalle="Material: {{ item.material.nombre }}||Proveedor: {{ item.proveedor.nombre }} {{ item.proveedor.apellido }} ({{ item.proveedor.cuit }})||Cantidad: {{ item.cantidad }} {{ item.material.unidad }}||Costo Unitario: ${{ item.costo_unitario }}||Fecha: {{ item.fecha_compra|date:'d/m/Y H:i' }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_compra' item.id %}"
+        data-f-material="{{ item.material.id }}"
+        data-f-proveedor="{{ item.proveedor.id }}"
+        data-f-cantidad="{{ item.cantidad }}"
+        data-f-costo_unitario="{{ item.costo_unitario|stringformat:'.2f' }}"
+        data-f-fecha_compra="{{ item.fecha_compra|date:'Y-m-d\TH:i' }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_compra' item.id %}"
+        data-label="Compra #{{ item.id }} ({{ item.material.nombre }})"
+        data-warning="Se descontarán las {{ item.cantidad }} unidades del stock actual.">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="mb-3">
+  <label class="form-label fw-bold">Material *</label>
+  <select name="material" class="form-select" required>
+    {% for m in materiales %}<option value="{{ m.id }}">{{ m.nombre }} ({{ m.unidad }})</option>{% endfor %}
+  </select>
+</div>
+<div class="mb-3">
+  <label class="form-label fw-bold">Proveedor *</label>
+  <select name="proveedor" class="form-select" required>
+    {% for p in proveedores %}<option value="{{ p.id }}">{{ p.apellido }}, {{ p.nombre }} ({{ p.cuit }})</option>{% endfor %}
+  </select>
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Cantidad *</label><input type="number" min="1" name="cantidad" class="form-control" required></div>
+  <div class="col-6"><label class="form-label fw-bold">Costo Unitario ($) *</label><input type="number" step="0.01" name="costo_unitario" class="form-control" required></div>
+</div>
+<div class="mb-3"><label class="form-label fw-bold">Fecha de Compra</label><input type="datetime-local" name="fecha_compra" class="form-control"></div>
+{% endblock %}
+
+{% block form_campos_editar %}
+<div class="mb-3">
+  <label class="form-label fw-bold">Material *</label>
+  <select name="material" class="form-select" required>
+    {% for m in materiales %}<option value="{{ m.id }}">{{ m.nombre }} ({{ m.unidad }})</option>{% endfor %}
+  </select>
+</div>
+<div class="mb-3">
+  <label class="form-label fw-bold">Proveedor *</label>
+  <select name="proveedor" class="form-select" required>
+    {% for p in proveedores %}<option value="{{ p.id }}">{{ p.apellido }}, {{ p.nombre }} ({{ p.cuit }})</option>{% endfor %}
+  </select>
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Cantidad *</label><input type="number" min="1" name="cantidad" class="form-control" required></div>
+  <div class="col-6"><label class="form-label fw-bold">Costo Unitario ($) *</label><input type="number" step="0.01" name="costo_unitario" class="form-control" required></div>
+</div>
+<div class="mb-3"><label class="form-label fw-bold">Fecha de Compra</label><input type="datetime-local" name="fecha_compra" class="form-control"></div>
+{% endblock %}

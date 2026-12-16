@@ -5,20 +5,18 @@
   <!-- ENCABEZADO DEL HISTORIAL -->
   <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
     <div>
-      <h2 class="mb-4 text-dark fw-bold"><i class="fas fa-history text-primary me-2"></i>Historial del Amortiguador</h2>
-      <p class="text-bold mb-0 fs-5 mt-1">Serie: <strong class="text-dark">{{ amortiguador.nroSerieamortiguador }}</strong></p>
-      <p class="text-bold mb-0 fs-5 mt-1">Ficha: <strong class="text-dark">{{ amortiguador.fichaamortiguador.nombregenerico }}</strong></p>
+      <h2 class="mb-3 text-dark fw-bold"><i class="fas fa-history text-primary me-2"></i>Historial del Amortiguador</h2>
+      <p class="mb-1 fs-5">Serie: <strong class="text-dark">{{ amortiguador.nroSerieamortiguador }}</strong></p>
+      <p class="mb-0 fs-5">
+        Ficha: <strong class="text-dark">{{ amortiguador.fichaamortiguador.nombregenerico }}</strong>
+        <span class="text-muted fs-6">({{ amortiguador.fichaamortiguador.nroseriegenerico }})</span>
+      </p>
     </div>
     <div class="mt-3 mt-md-0">
-      
+      <a href="{% url 'detalle_pedido' id_pedido %}" class="btn btn-outline-secondary rounded-pill px-4 shadow-sm">
+        <i class="fas fa-arrow-left me-2"></i> Volver al Pedido
+      </a>
     </div>
-    <div class="mt-4 pt-2">
-
-    <a href="{% url 'detalle_pedido' id_pedido %}" class="btn btn-outline-secondary rounded-pill px-4 shadow-sm">
-      <i class="fas fa-arrow-left me-2"></i> Volver al Pedido
-    </a>
-  </div>
-    
   </div>
 
   <!-- LÍNEA DE TIEMPO (TARJETAS) -->
@@ -28,58 +26,152 @@
         <div class="card shadow-sm border-0 rounded-3 mb-4 {% if forloop.first %}border-start border-4 border-primary{% else %}border-start border-4 border-secondary border-opacity-50{% endif %}">
           
           <!-- Cabecera de la Tarjeta -->
-          <div class="card-header bg-white border-bottom-0 pt-3 pb-2 d-flex justify-content-between align-items-center">
-            <h5 class="mb-0 text-dark fw-bold">
-              <i class="far fa-calendar-check text-muted me-2"></i>{{ observacion.fecha|date:"d M Y" }} 
-              <small class="text-muted fw-normal ms-2 fs-6">{{ observacion.fecha|time:"H:i" }} hs</small>
-            </h5>
+          <div class="card-header bg-white border-bottom pt-3 pb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h5 class="mb-0 text-dark fw-bold">
+                <i class="far fa-calendar-check text-muted me-2"></i>{{ observacion.fecha|date:"d M Y" }} 
+                <small class="text-muted fw-normal ms-2 fs-6">{{ observacion.fecha|time:"H:i" }} hs</small>
+              </h5>
+              <small class="text-muted">
+                <i class="fas fa-user-cog me-1"></i>Operario: <strong class="text-dark">{{ observacion.tarea.operario.nombre }} {{ observacion.tarea.operario.apellido }}</strong>
+                &bull; Pedido #{{ observacion.tarea.pedido.id }}
+              </small>
+            </div>
             <div class="d-flex align-items-center gap-2">
               {% if forloop.first %}
-                <span class="badge rounded-pill small">Último Ingreso</span>
+                <span class="badge bg-primary rounded-pill">Último Ingreso</span>
               {% endif %}
               <span class="badge bg-light text-dark border rounded-pill">Tarea #{{ observacion.tarea.id }}</span>
+              <span class="badge {% if observacion.tarea.estado == 'terminada' %}bg-success{% elif observacion.tarea.estado == 'en reparacion' %}bg-info text-dark{% elif observacion.tarea.estado == 'por reparar' %}bg-warning text-dark{% else %}bg-secondary{% endif %} rounded-pill">
+                {{ observacion.tarea.estado|capfirst }}
+              </span>
             </div>
           </div>
 
           <!-- Cuerpo de la Tarjeta -->
           <div class="card-body bg-light rounded-bottom p-4">
             
-            <!-- Fila 1: Valores de Máquina y Operario -->
-            <div class="row g-4 mb-4">
-              <div class="col-md-3">
-                <div class="bg-white p-3 rounded shadow-sm h-100 border-0">
+            <!-- Fila 1: Diagnóstico, Servicio Realizado y Diagramas -->
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <div class="bg-white p-3 rounded shadow-sm h-100 border">
+                  <h6 class="text-muted small text-uppercase fw-bold mb-2"><i class="fas fa-stethoscope text-primary me-1"></i> Diagnóstico vs. Real</h6>
+                  <div class="mb-2">
+                    <span class="text-muted small d-block">Sugerencia Técnica:</span>
+                    <span class="fw-bold text-primary">{{ observacion.sugerencia_tecnica|default:'-'|capfirst }}</span>
+                  </div>
+                  <div>
+                    <span class="text-muted small d-block">Servicio Realizado:</span>
+                    <span class="fw-bold text-dark">{{ observacion.tarea.tipoTarea|default:'Pendiente de revisión'|capfirst }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <div class="bg-white p-3 rounded shadow-sm h-100 border">
                   <h6 class="text-muted small text-uppercase fw-bold"><i class="fas fa-sign-in-alt text-warning me-1"></i> Diagrama Inicial</h6>
-                  <p class="fs-4 mb-0 fw-bold text-dark">{{ observacion.valor_diagrama|default:'-' }} <span class="fs-6 fw-normal text-muted">N</span></p>
+                  <p class="fs-4 mb-1 fw-bold text-dark">{{ observacion.valor_diagrama|default:'-' }} <span class="fs-6 fw-normal text-muted">N</span></p>
+                  <small class="text-muted d-block">Rango: {{ amortiguador.fichaamortiguador.valor_minimo }} - {{ amortiguador.fichaamortiguador.valor_maximo }} N</small>
                 </div>
               </div>
               
-              <div class="col-md-3">
-                <div class="bg-white p-3 rounded shadow-sm h-100 border-0">
+              <div class="col-md-4">
+                <div class="bg-white p-3 rounded shadow-sm h-100 border">
                   <h6 class="text-muted small text-uppercase fw-bold"><i class="fas fa-sign-out-alt text-success me-1"></i> Diagrama Final</h6>
                   <p class="fs-4 mb-0 fw-bold {% if observacion.valor_diagrama_final %}text-success{% else %}text-muted{% endif %}">
                     {{ observacion.valor_diagrama_final|default:'N/A' }} {% if observacion.valor_diagrama_final %}<span class="fs-6 fw-normal text-muted">N</span>{% endif %}
                   </p>
                 </div>
               </div>
-
-              <div class="col-md-6">
-                <div class="h-100">
-                  <h6 class="text-muted small text-uppercase fw-bold"><i class="fas fa-comment-dots text-secondary me-1"></i> Observaciones del Operario</h6>
-                  <p class="mb-0 text-dark">{{ observacion.detalle_operario|default:'<em class="text-muted">Sin comentarios ingresados por el operario.</em>'|safe|linebreaksbr }}</p>
-                </div>
-              </div>
             </div>
 
-            <!-- Fila 2: Textos del Sistema y Resolución -->
+            <!-- Fila 2: Hilo Cronológico de Comentarios/Revisión y Materiales -->
             <div class="row g-4 border-top pt-3">
-              <div class="col-md-6 mb-4">
-                <h6 class="text-muted small text-uppercase fw-bold"><i class="fas fa-robot text-primary me-1"></i> Bitácora del Sistema</h6>
-                <div class="bg-white p-3 rounded shadow-sm border small font-monospace text-secondary h-100" style="white-space: pre-wrap;">{{ observacion.detalle_autogenerado }}</div>
+              
+              <!-- Comentarios y Revisión de la Tarea -->
+              <div class="col-md-6">
+                <h6 class="text-muted small text-uppercase fw-bold mb-2">
+                  <i class="fas fa-comments text-primary me-1"></i> Comentarios y Revisión de la Tarea
+                </h6>
+                {% with revisiones=observacion.tarea.historial_revisiones.all|dictsort:"fecha" %}
+                  {% if revisiones %}
+                    <div class="d-flex flex-column gap-2" style="max-height: 260px; overflow-y: auto;">
+                      {% for rev in revisiones %}
+                        <div class="bg-white p-3 rounded shadow-sm border {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}border-danger border-opacity-50{% elif rev.accion == 'diagnostico' %}border-primary border-opacity-50{% endif %} small">
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge {% if rev.accion == 'rechazada' or rev.accion == 'rechazada_cliente' %}bg-danger{% elif rev.accion == 'diagnostico' %}bg-primary{% elif rev.accion == 'a_control' %}bg-info text-dark{% else %}bg-success{% endif %}">
+                              {{ rev.get_accion_display }}
+                            </span>
+                            <span class="text-muted" style="font-size: 0.75rem;">{{ rev.fecha|date:"d/m/Y H:i" }} hs</span>
+                          </div>
+                          <div class="fw-semibold text-dark">
+                            {% if rev.usuario.nombre %}
+                              {{ rev.usuario.nombre }} {{ rev.usuario.apellido }}
+                            {% else %}
+                              {{ rev.usuario.get_full_name|default:rev.usuario.username }}
+                            {% endif %}
+                          </div>
+                          {% if rev.motivo %}
+                            <div class="text-muted mt-1">{{ rev.motivo }}</div>
+                          {% endif %}
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% elif observacion.detalle_operario %}
+                    <div class="bg-white p-3 rounded shadow-sm border small text-dark">
+                      {{ observacion.detalle_operario|linebreaksbr }}
+                    </div>
+                  {% else %}
+                    <div class="bg-white p-3 rounded shadow-sm border small text-muted fst-italic">
+                      Sin comentarios ni movimientos de auditoría registrados para esta tarea.
+                    </div>
+                  {% endif %}
+                {% endwith %}
               </div>
-              <div class="col-md-6 mb-4">
-                <h6 class="text-muted small text-uppercase fw-bold"><i class="fas fa-clipboard-check text-success me-1"></i> Resolución Final / Materiales</h6>
-                <div class="bg-white p-3 rounded shadow-sm border small text-dark h-100" style="white-space: pre-wrap;">{{ observacion.comentariofinal|default:'<em class="text-muted">Aún no se ha finalizado la tarea.</em>'|safe }}</div>
+
+              <!-- Materiales Sugeridos vs. Utilizados -->
+              <div class="col-md-6">
+                <h6 class="text-muted small text-uppercase fw-bold mb-2">
+                  <i class="fas fa-boxes text-success me-1"></i> Materiales (Sugeridos vs. Utilizados)
+                </h6>
+                {% if observacion.tarea.tipoTarea == 'control' %}
+                  <div class="bg-white p-3 rounded shadow-sm border small text-muted">
+                    <i class="fas fa-check-circle text-info me-1"></i> Tarea resuelta como <strong>Solo Control</strong> (no requirió repuestos).
+                  </div>
+                {% elif observacion.tarea.materialtarea_set.exists %}
+                  <div class="table-responsive bg-white rounded shadow-sm border">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                      <thead class="table-light text-muted text-uppercase" style="font-size: 0.72rem;">
+                        <tr>
+                          <th class="ps-3 py-2">Material</th>
+                          <th class="text-center py-2">Sugerido</th>
+                          <th class="text-center pe-3 py-2">Usado Real</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for mt in observacion.tarea.materialtarea_set.all %}
+                          <tr>
+                            <td class="ps-3 py-2 fw-medium text-dark">{{ mt.material.tipo }}</td>
+                            <td class="text-center py-2 text-muted">{{ mt.stockrecomendado }} {{ mt.material.unidad }}</td>
+                            <td class="text-center pe-3 py-2 fw-bold {% if mt.stockusado != None %}text-success{% else %}text-muted{% endif %}">
+                              {% if mt.stockusado != None %}
+                                {{ mt.stockusado }} {{ mt.material.unidad }}
+                              {% else %}
+                                Pendiente
+                              {% endif %}
+                            </td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                {% else %}
+                  <div class="bg-white p-3 rounded shadow-sm border small text-muted fst-italic">
+                    Sin materiales asociados a esta intervención.
+                  </div>
+                {% endif %}
               </div>
+
             </div>
 
           </div>
@@ -95,9 +187,6 @@
       <p class="text-muted mb-0">Todavía no hay revisiones ni observaciones registradas en el historial de este amortiguador.</p>
     </div>
   {% endif %}
-
-  <!-- BOTÓN VOLVER -->
-  
 
 </div>
 {% endblock %}

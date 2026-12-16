@@ -1,0 +1,68 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Materiales por Tarea{% endblock %}
+{% block crud_btn_nuevo %}Asignar Material a Tarea{% endblock %}
+{% block crud_placeholder %}Buscar por material, N° tarea o serie amortiguador...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_material_tarea' %}{% endblock %}
+{% block modal_crear_titulo %}Asignar Material a Tarea{% endblock %}
+{% block modal_editar_titulo %}Editar Material en Tarea{% endblock %}
+{% block modal_crear_action %}{% url 'crear_material_tarea' %}{% endblock %}
+
+{% block crud_thead %}
+<th>Tarea</th>
+<th>Material</th>
+<th>Stock Recomendado</th>
+<th>Stock Usado</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td class="fw-bold">Tarea #{{ item.tarea.id }} ({{ item.tarea.amortiguador.nroSerieamortiguador }})</td>
+  <td>{{ item.material.nombre }}</td>
+  <td>{{ item.stockrecomendado }} {{ item.material.unidad }}</td>
+  <td>{{ item.stockusado }} {{ item.material.unidad }}</td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Material en Tarea #{{ item.tarea.id }}"
+        data-detalle="Tarea: #{{ item.tarea.id }} ({{ item.tarea.amortiguador.nroSerieamortiguador }})||Material: {{ item.material.nombre }}||Stock Recomendado: {{ item.stockrecomendado }}||Stock Usado: {{ item.stockusado }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_material_tarea' item.id %}"
+        data-f-tarea="{{ item.tarea.id }}"
+        data-f-material="{{ item.material.id }}"
+        data-f-stockrecomendado="{{ item.stockrecomendado }}"
+        data-f-stockusado="{{ item.stockusado }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_material_tarea' item.id %}"
+        data-label="{{ item.material.nombre }} en Tarea #{{ item.tarea.id }}">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="mb-3"><label class="form-label fw-bold">Tarea *</label><select name="tarea" class="form-select" required>{% for t in tareas %}<option value="{{ t.id }}">Tarea #{{ t.id }} - {{ t.amortiguador.nroSerieamortiguador }}</option>{% endfor %}</select></div>
+<div class="mb-3"><label class="form-label fw-bold">Material *</label><select name="material" class="form-select" required>{% for m in materiales %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}</select></div>
+<div class="row g-2">
+  <div class="col-6"><label class="form-label fw-bold">Stock Recomendado</label><input type="number" name="stockrecomendado" class="form-control" value="0"></div>
+  <div class="col-6"><label class="form-label fw-bold">Stock Usado</label><input type="number" name="stockusado" class="form-control" value="0"></div>
+</div>
+{% endblock %}
+
+{% block form_campos_editar %}
+<div class="mb-3"><label class="form-label fw-bold">Tarea *</label><select name="tarea" class="form-select" required>{% for t in tareas %}<option value="{{ t.id }}">Tarea #{{ t.id }} - {{ t.amortiguador.nroSerieamortiguador }}</option>{% endfor %}</select></div>
+<div class="mb-3"><label class="form-label fw-bold">Material *</label><select name="material" class="form-select" required>{% for m in materiales %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}</select></div>
+<div class="row g-2">
+  <div class="col-6"><label class="form-label fw-bold">Stock Recomendado</label><input type="number" name="stockrecomendado" class="form-control"></div>
+  <div class="col-6"><label class="form-label fw-bold">Stock Usado</label><input type="number" name="stockusado" class="form-control"></div>
+</div>
+{% endblock %}

@@ -1,0 +1,156 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Gestión de Pedidos{% endblock %}
+{% block crud_btn_nuevo %}Nuevo Pedido{% endblock %}
+{% block crud_placeholder %}Buscar por ID, estado o DNI/nombre del cliente...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_pedidos' %}{% endblock %}
+{% block modal_size %}modal-lg{% endblock %}
+{% block modal_edit_size %}modal-lg{% endblock %}
+{% block modal_crear_titulo %}Nuevo Pedido{% endblock %}
+{% block modal_editar_titulo %}Editar Pedido{% endblock %}
+{% block modal_crear_action %}{% url 'crear_pedido_crud' %}{% endblock %}
+
+{% block crud_thead %}
+<th>ID</th>
+<th>Cliente</th>
+<th>Ingreso</th>
+<th>Estado</th>
+<th>Total Estimado</th>
+<th>Cancelado</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td class="fw-bold">#{{ item.id }}</td>
+  <td>{{ item.cliente.nombre }} {{ item.cliente.apellido }} <small class="text-muted">({{ item.cliente.dni }})</small></td>
+  <td>{{ item.fechaingreso|date:'d/m/Y H:i' }}</td>
+  <td><span class="badge bg-primary">{{ item.estado }}</span></td>
+  <td>${{ item.total_estimado }}</td>
+  <td>{% if item.cancelado %}<span class="badge bg-danger">Sí</span>{% else %}<span class="badge bg-light text-dark border">No</span>{% endif %}</td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Pedido #{{ item.id }}"
+        data-detalle="Cliente: {{ item.cliente }} (DNI {{ item.cliente.dni }})||Estado: {{ item.estado }}||Ingreso: {{ item.fechaingreso|date:'d/m/Y H:i' }}||Salida Estimada: {{ item.fechaSalidaEstimada|date:'d/m/Y H:i'|default:'-' }}||Salida Real: {{ item.fechaSalidaReal|date:'d/m/Y H:i'|default:'-' }}||Finalización: {{ item.fecha_finalizacion|date:'d/m/Y H:i'|default:'-' }}||Presupuesto: {{ item.fecha_presupuesto|date:'d/m/Y H:i'|default:'-' }}||Total Estimado: ${{ item.total_estimado }}||Cancelado: {{ item.cancelado|yesno:'Sí,No' }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_pedido_crud' item.id %}"
+        data-f-cliente="{{ item.cliente.id }}"
+        data-f-estado="{{ item.estado }}"
+        data-f-fechaingreso="{{ item.fechaingreso|date:'Y-m-d\TH:i' }}"
+        data-f-fechasalidaestimada="{{ item.fechaSalidaEstimada|date:'Y-m-d\TH:i' }}"
+        data-f-fechasalidareal="{{ item.fechaSalidaReal|date:'Y-m-d\TH:i' }}"
+        data-f-fecha_finalizacion="{{ item.fecha_finalizacion|date:'Y-m-d\TH:i' }}"
+        data-f-fecha_presupuesto="{{ item.fecha_presupuesto|date:'Y-m-d\TH:i' }}"
+        data-f-total_estimado="{{ item.total_estimado|stringformat:'.2f' }}"
+        data-f-cancelado="{{ item.cancelado }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_pedido_crud' item.id %}"
+        data-label="Pedido #{{ item.id }} ({{ item.cliente }})"
+        data-warning="Si el pedido tiene tareas asociadas, la eliminación será bloqueada.">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="row g-3">
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Cliente *</label>
+    <select name="cliente" class="form-select" required>
+      {% for c in clientes %}<option value="{{ c.id }}">{{ c.apellido }}, {{ c.nombre }} ({{ c.dni }})</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Estado *</label>
+    <select name="estado" class="form-select" required>
+      {% for est in estados %}<option value="{{ est }}">{{ est }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Fecha Ingreso</label>
+    <input type="datetime-local" name="fechaingreso" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Total Estimado ($)</label>
+    <input type="number" step="0.01" name="total_estimado" class="form-control" value="0.00">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Salida Estimada</label>
+    <input type="datetime-local" name="fechaSalidaEstimada" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Salida Real</label>
+    <input type="datetime-local" name="fechaSalidaReal" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Fecha Finalización</label>
+    <input type="datetime-local" name="fecha_finalizacion" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Fecha Presupuesto</label>
+    <input type="datetime-local" name="fecha_presupuesto" class="form-control">
+  </div>
+  <div class="col-12">
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="cancelado" id="chkCanceladoCreate">
+      <label class="form-check-label fw-bold" for="chkCanceladoCreate">Pedido Cancelado</label>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block form_campos_editar %}{{ block.super }}
+<div class="row g-3">
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Cliente *</label>
+    <select name="cliente" class="form-select" required>
+      {% for c in clientes %}<option value="{{ c.id }}">{{ c.apellido }}, {{ c.nombre }} ({{ c.dni }})</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Estado *</label>
+    <select name="estado" class="form-select" required>
+      {% for est in estados %}<option value="{{ est }}">{{ est }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Fecha Ingreso</label>
+    <input type="datetime-local" name="fechaingreso" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Total Estimado ($)</label>
+    <input type="number" step="0.01" name="total_estimado" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Salida Estimada</label>
+    <input type="datetime-local" name="fechaSalidaEstimada" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Salida Real</label>
+    <input type="datetime-local" name="fechaSalidaReal" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Fecha Finalización</label>
+    <input type="datetime-local" name="fecha_finalizacion" class="form-control">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label fw-bold">Fecha Presupuesto</label>
+    <input type="datetime-local" name="fecha_presupuesto" class="form-control">
+  </div>
+  <div class="col-12">
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="cancelado" id="chkCanceladoEdit">
+      <label class="form-check-label fw-bold" for="chkCanceladoEdit">Pedido Cancelado</label>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -12,5 +12,6 @@ class Operario(models.Model):
     ('operario', 'Operario'),
     ('encargado', 'Encargado'),
     ('encargado_materiales', 'Encargado de Materiales'),
+    ('administrador', 'Administrador'),
   )
   role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='operario')

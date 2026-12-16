@@ -1,0 +1,218 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4 mb-5">
+  <!-- Encabezado -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h2 class="mb-0 fw-bold">{% block crud_titulo %}{% endblock %}</h2>
+    <div class="d-flex gap-2">
+      {% block crud_botones_extra %}{% endblock %}
+      {% if not ocultar_crear %}
+      <button type="button" class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#modalCrear">
+        <i class="bi bi-plus-lg me-1"></i> {% block crud_btn_nuevo %}Nuevo Registro{% endblock %}
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Buscador -->
+  <div class="mb-4">
+    <form method="get" class="d-flex gap-2">
+      <div class="flex-grow-1">
+        <input
+          type="text"
+          name="q"
+          class="form-control"
+          placeholder="{% block crud_placeholder %}Buscar...{% endblock %}"
+          value="{{ query }}"
+        >
+      </div>
+      <button type="submit" class="btn btn-primary">
+        <i class="bi bi-search me-1"></i> Buscar
+      </button>
+      {% if query %}
+        <a href="{% block crud_url_limpiar %}{% endblock %}" class="btn btn-outline-secondary">Limpiar</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- Tabla de resultados -->
+  {% if items %}
+  <div class="card shadow-sm border-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            {% block crud_thead %}{% endblock %}
+            <th class="text-center">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% block crud_tbody %}{% endblock %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="alert alert-info text-center py-5">
+    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+    No se encontraron registros.
+  </div>
+  {% endif %}
+
+  <div class="mt-4 d-flex gap-2">
+    <a href="{% url 'panel_crud' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-grid me-1"></i> Volver al Panel CRUD
+    </a>
+    <a href="{% url 'home' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Inicio
+    </a>
+  </div>
+</div>
+
+<!-- Modal Ver Detalles (Read) -->
+<div class="modal fade" id="modalVer" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title text-white" id="modalVerTitulo">Detalle del Registro</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="modalVerBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Crear (Create) -->
+{% if not ocultar_crear %}
+<div class="modal fade" id="modalCrear" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered {% block modal_size %}{% endblock %}">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title text-white">{% block modal_crear_titulo %}Nuevo Registro{% endblock %}</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="{% block modal_crear_action %}{% endblock %}">
+        {% csrf_token %}
+        <div class="modal-body">
+          {% block form_campos %}{% endblock %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-success fw-bold">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Modal Editar (Update) -->
+<div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered {% block modal_edit_size %}{% endblock %}">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title text-white">{% block modal_editar_titulo %}Editar Registro{% endblock %}</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" id="formEditarGenerico" action="">
+        {% csrf_token %}
+        <div class="modal-body">
+          {% block form_campos_editar %}{% endblock %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary fw-bold">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Eliminar (Delete - Solo Admin) -->
+{% if es_admin %}
+<div class="modal fade" id="modalEliminar" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title text-white">Eliminar Registro</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" id="formEliminarGenerico" action="">
+        {% csrf_token %}
+        <div class="modal-body">
+          <p class="mb-2">¿Estás seguro de que deseas eliminar <strong id="eliminarLabel"></strong>?</p>
+          <p class="text-muted small mb-0" id="eliminarWarning">Esta acción no se puede deshacer.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger fw-bold">Eliminar Definitivamente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+  // Ver Detalles
+  const modalVer = document.getElementById('modalVer');
+  if (modalVer) {
+    modalVer.addEventListener('show.bs.modal', function(event) {
+      const btn = event.relatedTarget;
+      document.getElementById('modalVerTitulo').textContent = btn.dataset.titulo || 'Detalle del Registro';
+      const raw = btn.dataset.detalle || '';
+      const rows = raw.split('||').filter(Boolean).map(pair => {
+        const idx = pair.indexOf(':');
+        const label = idx > -1 ? pair.slice(0, idx) : '';
+        const val = idx > -1 ? pair.slice(idx + 1) : pair;
+        return `<dt class="col-sm-4 text-muted">${label}</dt><dd class="col-sm-8 fw-semibold">${val}</dd>`;
+      }).join('');
+      document.getElementById('modalVerBody').innerHTML = `<dl class="row mb-0">${rows}</dl>`;
+    });
+  }
+
+  // Editar Registro (rellena automáticamente inputs, selects, checkboxes y selects múltiples usando data-f-<campo>)
+  const modalEditar = document.getElementById('modalEditar');
+  if (modalEditar) {
+    modalEditar.addEventListener('show.bs.modal', function(event) {
+      const btn = event.relatedTarget;
+      const form = document.getElementById('formEditarGenerico');
+      form.action = btn.dataset.action || '';
+
+      Array.from(btn.attributes).forEach(attr => {
+        if (attr.name.startsWith('data-f-')) {
+          const fieldName = attr.name.slice(7);
+          const field = form.querySelector(`[name="${fieldName}" i]`);
+          if (!field) return;
+
+          if (field.type === 'checkbox') {
+            field.checked = (attr.value === 'True' || attr.value === 'true' || attr.value === '1');
+          } else if (field.tagName === 'SELECT' && field.multiple) {
+            const seleccionados = attr.value.split(',').filter(Boolean);
+            Array.from(field.options).forEach(opt => {
+              opt.selected = seleccionados.includes(opt.value);
+            });
+          } else {
+            field.value = attr.value;
+          }
+        }
+      });
+    });
+  }
+
+  // Eliminar Registro
+  const modalEliminar = document.getElementById('modalEliminar');
+  if (modalEliminar) {
+    modalEliminar.addEventListener('show.bs.modal', function(event) {
+      const btn = event.relatedTarget;
+      document.getElementById('formEliminarGenerico').action = btn.dataset.action || '';
+      document.getElementById('eliminarLabel').textContent = btn.dataset.label || 'este registro';
+      document.getElementById('eliminarWarning').textContent = btn.dataset.warning || 'Esta acción no se puede deshacer.';
+    });
+  }
+</script>
+{% endblock %}

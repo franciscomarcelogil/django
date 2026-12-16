@@ -1,0 +1,99 @@
+{% extends 'crud/crud_base.html' %}
+{% block crud_titulo %}Gestión de Operarios y Personal{% endblock %}
+{% block crud_btn_nuevo %}Nuevo Operario{% endblock %}
+{% block crud_placeholder %}Buscar por legajo, nombre, apellido o rol...{% endblock %}
+{% block crud_url_limpiar %}{% url 'crud_operarios' %}{% endblock %}
+{% block modal_crear_titulo %}Nuevo Operario{% endblock %}
+{% block modal_editar_titulo %}Editar Operario{% endblock %}
+{% block modal_crear_action %}{% url 'crear_operario' %}{% endblock %}
+
+{% block crud_thead %}
+<th>Legajo</th>
+<th>Nombre y Apellido</th>
+<th>Rol</th>
+<th>Usuario Sistema</th>
+<th>Estado</th>
+{% endblock %}
+
+{% block crud_tbody %}
+{% for item in items %}
+<tr>
+  <td class="fw-bold">{{ item.legajo }}</td>
+  <td>{{ item.nombre }} {{ item.apellido }}</td>
+  <td><span class="badge bg-info text-dark">{{ item.get_role_display }}</span></td>
+  <td>{{ item.user.username|default:'-' }}</td>
+  <td>{% if item.estado == 'activo' %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">{{ item.estado }}</span>{% endif %}</td>
+  <td class="text-center">
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalVer"
+        data-titulo="Operario Legajo {{ item.legajo }}"
+        data-detalle="Legajo: {{ item.legajo }}||Nombre: {{ item.nombre }} {{ item.apellido }}||Rol: {{ item.get_role_display }}||Usuario Login: {{ item.user.username|default:'Sin usuario' }}||Estado: {{ item.estado }}">
+        <i class="bi bi-eye"></i> Ver
+      </button>
+      {% if es_admin %}
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditar"
+        data-action="{% url 'editar_operario' item.id %}"
+        data-f-legajo="{{ item.legajo }}"
+        data-f-nombre="{{ item.nombre }}"
+        data-f-apellido="{{ item.apellido }}"
+        data-f-role="{{ item.role }}"
+        data-f-estado="{{ item.estado }}"
+        data-f-username="{{ item.user.username|default:'' }}">
+        <i class="bi bi-pencil"></i> Editar
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+        data-action="{% url 'eliminar_operario' item.id %}"
+        data-label="{{ item.nombre }} {{ item.apellido }} (Legajo {{ item.legajo }})"
+        data-warning="Si posee tareas históricas, pasará a estado INACTIVO sin borrarse.">
+        <i class="bi bi-trash"></i> Eliminar
+      </button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block form_campos %}
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Legajo *</label><input type="number" name="legajo" class="form-control" required></div>
+  <div class="col-6">
+    <label class="form-label fw-bold">Rol *</label>
+    <select name="role" class="form-select">{% for val, lbl in roles %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}</select>
+  </div>
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Nombre *</label><input type="text" name="nombre" class="form-control" required></div>
+  <div class="col-6"><label class="form-label fw-bold">Apellido *</label><input type="text" name="apellido" class="form-control" required></div>
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Usuario Login</label><input type="text" name="username" class="form-control"></div>
+  <div class="col-6"><label class="form-label fw-bold">Contraseña</label><input type="password" name="password" class="form-control"></div>
+</div>
+<div class="mb-3">
+  <label class="form-label fw-bold">Estado</label>
+  <select name="estado" class="form-select"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
+</div>
+{% endblock %}
+
+{% block form_campos_editar %}
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Legajo *</label><input type="number" name="legajo" class="form-control" required></div>
+  <div class="col-6">
+    <label class="form-label fw-bold">Rol *</label>
+    <select name="role" class="form-select">{% for val, lbl in roles %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}</select>
+  </div>
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Nombre *</label><input type="text" name="nombre" class="form-control" required></div>
+  <div class="col-6"><label class="form-label fw-bold">Apellido *</label><input type="text" name="apellido" class="form-control" required></div>
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-6"><label class="form-label fw-bold">Usuario Login</label><input type="text" name="username" class="form-control"></div>
+  <div class="col-6"><label class="form-label fw-bold">Nueva Contraseña (opcional)</label><input type="password" name="password" class="form-control"></div>
+</div>
+<div class="mb-3">
+  <label class="form-label fw-bold">Estado</label>
+  <select name="estado" class="form-select"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
+</div>
+{% endblock %}
